@@ -30,7 +30,9 @@ public class RegisterViewModel : ContactViewModel
 
 public class LoginViewModel
 {
-    [Required, EmailAddress(ErrorMessage = "Enter a valid email address.")]
+    // No email-format check at login: the staff ID is not an email address.
+    // Customers still need a real email to register or edit their profile.
+    [Required]
     public string Email { get; set; } = "";
 
     [Required, DataType(DataType.Password)]
