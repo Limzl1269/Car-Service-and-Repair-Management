@@ -47,3 +47,4 @@ public class ProfileViewModel : ContactViewModel
     // Display only: the picture currently saved for this account.
     public string? ProfileImagePath { get; set; }
 }
+ 
