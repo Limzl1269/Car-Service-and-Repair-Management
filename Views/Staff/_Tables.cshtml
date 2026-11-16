@@ -48,6 +48,13 @@
                             <td class="text-end text-nowrap">
                                 RM @invoice.GrandTotal.ToString("N2")
                                 <div><span class="status status-@invoice.PaymentStatus">@invoice.PaymentStatus</span></div>
+                                @if (invoice.PaymentStatus == PaymentStatus.Unpaid)
+                                {
+                                    <form asp-action="MarkPaid" asp-route-id="@appointment.AppointmentId" method="post" class="mt-1"
+                                          data-confirm="Mark appointment #@appointment.AppointmentId as paid at the counter? This cannot be undone.">
+                                        <button type="submit" class="btn btn-outline-primary btn-sm">Mark paid</button>
+                                    </form>
+                                }
                             </td>
                             <td><span class="status status-@appointment.Status">@appointment.Status</span></td>
                             <td>
@@ -105,7 +112,10 @@
     </div>
     <div class="col-lg-4">
         <section class="glass p-4 h-100">
-            <h2 class="h5 mb-3">Stock alerts</h2>
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h2 class="h5 mb-0">Stock alerts</h2>
+                <a asp-controller="Inventory" asp-action="Index">Manage inventory</a>
+            </div>
             @if (Model.LowStock.Count == 0)
             {
                 <p class="text-body-secondary mb-0">All components are well stocked.</p>

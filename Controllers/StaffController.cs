@@ -33,6 +33,28 @@ public class StaffController(AppDbContext db) : Controller
         return Ok();
     }
 
+    // AJAX: records a pay-at-counter payment and logs who took it.
+    // One-way on purpose: a paid invoice is never set back to unpaid.
+    [HttpPost]
+    public async Task<IActionResult> MarkPaid(int id)
+    {
+        var invoice = await db.Invoices.Include(i => i.Appointment).FirstOrDefaultAsync(i => i.AppointmentId == id);
+        if (invoice == null) return NotFound("That appointment no longer exists.");
+        if (invoice.PaymentStatus == PaymentStatus.Paid) return BadRequest("This invoice is already paid.");
+
+        invoice.PaymentStatus = PaymentStatus.Paid;
+        invoice.PaymentDate = DateTime.Now;
+        db.RepairLogs.Add(new RepairLog
+        {
+            AppointmentId = id,
+            StaffId = User.Id(),
+            Status = invoice.Appointment.Status,
+            Notes = "Payment received at the counter.",
+        });
+        await db.SaveChangesAsync();
+        return Ok();
+    }
+
     private async Task<DashboardViewModel> LoadDashboard() => new(
         await db.Appointments
             .Include(a => a.Customer)

@@ -1,0 +1,95 @@
+@model List<DeviceModel>
+@{
+    ViewData["Title"] = "Inventory";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 reveal">
+    <h1 class="h2 mb-0">Inventory</h1>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary" asp-action="Device">Add device model</a>
+        <a class="btn btn-primary" asp-action="Part">Add part</a>
+    </div>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="glass reveal p-4">
+        <p class="text-body-secondary mb-0">No device models yet. Add one, then add its parts.</p>
+    </div>
+}
+
+@foreach (var brand in Model.GroupBy(d => d.Brand))
+{
+    <h2 class="h4 mt-4 mb-3">@brand.Key</h2>
+
+    foreach (var device in brand)
+    {
+        <section class="glass p-4 mb-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h3 class="h5 mb-0">@device.ModelName</h3>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-outline-primary btn-sm" asp-action="Part" asp-route-deviceModelId="@device.DeviceModelId" aria-label="Add part to @device.DisplayName">Add part</a>
+                    <a class="btn btn-outline-primary btn-sm" asp-action="Device" asp-route-id="@device.DeviceModelId" aria-label="Edit @device.DisplayName">Edit</a>
+                    <form asp-action="DeleteDevice" asp-route-id="@device.DeviceModelId" method="post"
+                          data-confirm="Delete @device.DisplayName and all of its parts? This cannot be undone.">
+                        <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Delete @device.DisplayName">Delete</button>
+                    </form>
+                </div>
+            </div>
+
+            @if (device.SpareParts.Count == 0)
+            {
+                <p class="text-body-secondary mb-0">No parts yet for this device.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table inventory-table align-middle mb-0">
+                        <thead>
+                            <tr><th>Part</th><th class="text-end">Unit price</th><th>Stock</th><th>Add stock</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var part in device.SpareParts.OrderBy(p => p.PartName))
+                            {
+                                <tr>
+                                    <td>@part.PartName</td>
+                                    <td class="text-end text-nowrap">RM @part.UnitPrice.ToString("N2")</td>
+                                    <td>
+                                        @if (part.StockQuantity == 0)
+                                        {
+                                            <span class="status status-Out">Out of stock</span>
+                                        }
+                                        else if (part.StockQuantity <= SparePart.LowStockThreshold)
+                                        {
+                                            <span class="status status-Pending">@part.StockQuantity left</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="status status-Done">@part.StockQuantity in stock</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <form asp-action="Restock" asp-route-id="@part.SparePartId" method="post" class="restock-form">
+                                            <input type="number" name="quantity" value="1" min="1" max="10000" step="1" required
+                                                   class="form-control form-control-sm" aria-label="Units to add to @part.PartName" />
+                                            <button type="submit" class="btn btn-primary btn-sm" aria-label="Add stock to @part.PartName">Add</button>
+                                        </form>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex justify-content-end gap-2">
+                                            <a class="btn btn-outline-primary btn-sm" asp-action="Part" asp-route-id="@part.SparePartId" aria-label="Edit @part.PartName">Edit</a>
+                                            <form asp-action="DeletePart" asp-route-id="@part.SparePartId" method="post"
+                                                  data-confirm="Delete @part.PartName for @device.DisplayName? This cannot be undone.">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Delete @part.PartName">Delete</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+}
