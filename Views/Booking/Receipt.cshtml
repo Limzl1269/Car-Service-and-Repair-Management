@@ -1,0 +1,34 @@
+@model Appointment
+@{
+    ViewData["Title"] = "Receipt";
+    var invoice = Model.Invoice!;
+}
+
+<div class="medium glass reveal p-4 p-md-5 mx-auto">
+    <div class="text-center mb-4">
+        <span class="check-badge"><svg class="icon"><use href="#i-check" /></svg></span>
+        <h1 class="h3 mt-3 mb-1">Your receipt</h1>
+        <p class="text-body-secondary mb-0">@invoice.Number &middot; Appointment #@Model.AppointmentId</p>
+    </div>
+
+    <partial name="_AppointmentSummary" model="Model" />
+
+    <dl class="details border-top pt-3 mt-3">
+        <div><dt>Billed to</dt><dd>@invoice.BillingName<br />@invoice.BillingEmail<br />@invoice.BillingPhone</dd></div>
+        <div>
+            <dt>Payment</dt>
+            <dd>
+                @(invoice.PaymentMethod == PaymentMethod.Card ? "Card" : "Pay at counter")
+                <span class="status status-@invoice.PaymentStatus">@invoice.PaymentStatus</span>
+            </dd>
+        </div>
+        <div><dt>Repair status</dt><dd><span class="status status-@Model.Status">@Model.Status</span></dd></div>
+    </dl>
+
+    <div class="d-flex flex-wrap gap-2 mt-4">
+        <a class="btn btn-primary" asp-action="DownloadInvoice" asp-route-id="@Model.AppointmentId">
+            <svg class="icon"><use href="#i-download" /></svg> Download e-invoice (PDF)
+        </a>
+        <a class="btn btn-outline-primary" asp-action="Index">My appointments</a>
+    </div>
+</div>

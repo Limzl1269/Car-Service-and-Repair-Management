@@ -1,0 +1,103 @@
+@model CheckoutViewModel
+@{
+    ViewData["Title"] = "Checkout";
+    var appointment = (Appointment)ViewBag.Appointment;
+}
+
+<h1 class="h2 mb-1 reveal">Checkout</h1>
+<p class="text-body-secondary reveal">Step 2 of 2: confirm your details and choose how to pay.</p>
+
+<form asp-action="Checkout" method="post" class="row g-4">
+    <div class="col-lg-7">
+        <div asp-validation-summary="ModelOnly" class="alert glass alert-err" role="alert"></div>
+
+        <section class="glass reveal p-4 mb-4">
+            <h2 class="h5 mb-3">Contact details</h2>
+            <div class="mb-3">
+                <label asp-for="FullName" class="form-label"></label>
+                <input asp-for="FullName" class="form-control" autocomplete="name" />
+                <span asp-validation-for="FullName"></span>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6">
+                    <label asp-for="PhoneNumber" class="form-label"></label>
+                    <input asp-for="PhoneNumber" class="form-control" type="tel" autocomplete="tel" />
+                    <span asp-validation-for="PhoneNumber"></span>
+                </div>
+                <div class="col-sm-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="email" />
+                    <span asp-validation-for="Email"></span>
+                </div>
+            </div>
+        </section>
+
+        <section class="glass reveal p-4">
+            <h2 class="h5 mb-3">Payment</h2>
+            @if (appointment.IsDiagnosticOnly)
+            {
+                <input type="hidden" asp-for="PaymentMethod" value="Counter" />
+                <div class="notice">Nothing to pay online. The diagnostic fee is charged at the physical store after your visit.</div>
+            }
+            else
+            {
+                <div class="choice-grid mb-2">
+                    <label class="choice-card">
+                        <input type="radio" asp-for="PaymentMethod" value="Card" id="pay-card" />
+                        <span class="fw-semibold">Card</span>
+                        <span class="small text-body-secondary">Pay now with a credit or debit card.</span>
+                    </label>
+                    <label class="choice-card">
+                        <input type="radio" asp-for="PaymentMethod" value="Counter" id="pay-counter" />
+                        <span class="fw-semibold">Pay at counter</span>
+                        <span class="small text-body-secondary">Pay in store when you collect your device.</span>
+                    </label>
+                </div>
+                <span asp-validation-for="PaymentMethod"></span>
+
+                <fieldset id="card-fields" class="mt-3" hidden>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="CardNumber" class="form-label"></label>
+                            <input asp-for="CardNumber" class="form-control" inputmode="numeric" autocomplete="off" placeholder="1234 5678 9012 3456" maxlength="23" />
+                            <span asp-validation-for="CardNumber"></span>
+                        </div>
+                        <div class="col-6">
+                            <label asp-for="CardExpiry" class="form-label"></label>
+                            <input asp-for="CardExpiry" class="form-control" autocomplete="off" placeholder="MM/YY" maxlength="5" />
+                            <span asp-validation-for="CardExpiry"></span>
+                        </div>
+                        <div class="col-6">
+                            <label asp-for="CardCvv" class="form-label"></label>
+                            <input asp-for="CardCvv" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="4" />
+                            <span asp-validation-for="CardCvv"></span>
+                        </div>
+                    </div>
+                    <p class="small text-body-secondary mt-2 mb-0">Demo payment: no card is charged or stored. Do not enter a real card number.</p>
+                </fieldset>
+            }
+        </section>
+    </div>
+
+    <div class="col-lg-5">
+        <aside class="glass reveal p-4 sticky-panel">
+            <h2 class="h5 mb-3">Your booking</h2>
+            <partial name="_AppointmentSummary" model="appointment" />
+            <button type="submit" class="btn btn-primary w-100 mt-3">Confirm booking</button>
+            <a asp-action="Create" class="btn btn-link w-100 mt-1">Back to edit booking</a>
+        </aside>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Card fields only show (and only submit) when "Card" is the chosen payment method.
+        const cardFields = document.getElementById('card-fields');
+        if (cardFields) {
+            const sync = () => cardFields.hidden = cardFields.disabled = !document.getElementById('pay-card').checked;
+            document.querySelectorAll('input[name="PaymentMethod"]').forEach(radio => radio.addEventListener('change', sync));
+            sync();
+        }
+    </script>
+}

@@ -1,0 +1,134 @@
+@model DashboardViewModel
+
+<div class="row g-3 mb-4">
+    @foreach (var status in Enum.GetValues<AppointmentStatus>())
+    {
+        <div class="col-6 col-lg-3">
+            <div class="glass p-3 h-100">
+                <div class="small text-body-secondary">@status</div>
+                <div class="fs-2 fw-semibold">@Model.Appointments.Count(a => a.Status == status)</div>
+            </div>
+        </div>
+    }
+    <div class="col-6 col-lg-3">
+        <div class="glass p-3 h-100">
+            <div class="small text-body-secondary">Low or out of stock</div>
+            <div class="fs-2 fw-semibold">@Model.LowStock.Count</div>
+        </div>
+    </div>
+</div>
+
+<section class="glass p-4 mb-4">
+    <h2 class="h5 mb-3">Customer appointments</h2>
+    @if (Model.Appointments.Count == 0)
+    {
+        <p class="text-body-secondary mb-0">No appointments yet. New bookings appear here as they come in.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr><th>No.</th><th>Customer</th><th>Device and service</th><th>Date and time</th><th class="text-end">Total</th><th>Status</th><th>Update</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var appointment in Model.Appointments)
+                    {
+                        var invoice = appointment.Invoice!;
+                        <tr>
+                            <td>#@appointment.AppointmentId</td>
+                            <td>@invoice.BillingName<div class="small text-body-secondary">@invoice.BillingPhone</div></td>
+                            <td>
+                                @appointment.DeviceModel.DisplayName
+                                <div class="small text-body-secondary">
+                                    @(appointment.IsDiagnosticOnly ? "In-store diagnostic" : string.Join(", ", appointment.Parts.Select(p => p.SparePart.PartName)))
+                                </div>
+                            </td>
+                            <td>@appointment.When</td>
+                            <td class="text-end text-nowrap">
+                                RM @invoice.GrandTotal.ToString("N2")
+                                <div><span class="status status-@invoice.PaymentStatus">@invoice.PaymentStatus</span></div>
+                            </td>
+                            <td><span class="status status-@appointment.Status">@appointment.Status</span></td>
+                            <td>
+                                <form asp-action="UpdateStatus" asp-route-id="@appointment.AppointmentId" method="post" class="status-form">
+                                    <select name="status" class="form-select form-select-sm" aria-label="New status for appointment @appointment.AppointmentId">
+                                        @foreach (var status in Enum.GetValues<AppointmentStatus>())
+                                        {
+                                            <option selected="@(status == appointment.Status)">@status</option>
+                                        }
+                                    </select>
+                                    <input name="notes" class="form-control form-control-sm" maxlength="500" placeholder="Note (optional)"
+                                           aria-label="Note for appointment @appointment.AppointmentId" />
+                                    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <section class="glass p-4 h-100">
+            <h2 class="h5 mb-3">Repair log history</h2>
+            @if (Model.Logs.Count == 0)
+            {
+                <p class="text-body-secondary mb-0">Nothing logged yet. Every status change is recorded here.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr><th>When</th><th>Appointment</th><th>Staff</th><th>Status</th><th>Note</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var log in Model.Logs)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@log.LoggedAt.ToString("dd MMM, h:mm tt")</td>
+                                    <td>#@log.AppointmentId @log.Appointment.DeviceModel.DisplayName<div class="small text-body-secondary">@log.Appointment.Customer.FullName</div></td>
+                                    <td>@log.Staff.FullName</td>
+                                    <td><span class="status status-@log.Status">@log.Status</span></td>
+                                    <td>@log.Notes</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </div>
+    <div class="col-lg-4">
+        <section class="glass p-4 h-100">
+            <h2 class="h5 mb-3">Stock alerts</h2>
+            @if (Model.LowStock.Count == 0)
+            {
+                <p class="text-body-secondary mb-0">All components are well stocked.</p>
+            }
+            else
+            {
+                <ul class="line-items mb-0">
+                    @foreach (var part in Model.LowStock)
+                    {
+                        <li>
+                            <span>@part.PartName<span class="d-block small text-body-secondary">@part.DeviceModel.DisplayName</span></span>
+                            @if (part.StockQuantity == 0)
+                            {
+                                <span class="status status-Out">Out of stock</span>
+                            }
+                            else
+                            {
+                                <span class="status status-Pending">@part.StockQuantity left</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+</div>

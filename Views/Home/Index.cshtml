@@ -1,8 +1,50 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Home";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="glass reveal p-4 p-md-5 mb-4">
+    <p class="text-accent fw-semibold mb-2">Phones, tablets and laptops</p>
+    <h1 class="display-5 fw-semibold">Device repairs, booked in minutes.</h1>
+    <p class="lead text-body-secondary col-lg-8">
+        Choose your device, pick the components you need replaced and reserve a slot.
+        Stock is checked live, so anything you can select is on the shelf.
+    </p>
+    <div class="d-flex flex-wrap gap-2 mt-4">
+        @if (User.IsInRole("Staff"))
+        {
+            <a class="btn btn-primary btn-lg" asp-controller="Staff" asp-action="Dashboard">Open dashboard</a>
+        }
+        else
+        {
+            <a class="btn btn-primary btn-lg" asp-controller="Booking" asp-action="Create">Book a repair</a>
+        }
+        @if (!User.Identity!.IsAuthenticated)
+        {
+            <a class="btn btn-outline-primary btn-lg" asp-controller="Account" asp-action="Login">Log in</a>
+        }
+    </div>
+</section>
+
+<section class="row g-3">
+    <div class="col-md-4 reveal">
+        <div class="glass p-4 h-100">
+            <span class="step-no">1</span>
+            <h2 class="h5">Tell us what needs fixing</h2>
+            <p class="text-body-secondary mb-0">Select your device model and the components to replace. Not sure what is wrong? Choose an in-store diagnostic.</p>
+        </div>
+    </div>
+    <div class="col-md-4 reveal">
+        <div class="glass p-4 h-100">
+            <span class="step-no">2</span>
+            <h2 class="h5">Pick a date and time</h2>
+            <p class="text-body-secondary mb-0">Reserve an hourly slot that suits you, any day from today onwards.</p>
+        </div>
+    </div>
+    <div class="col-md-4 reveal">
+        <div class="glass p-4 h-100">
+            <span class="step-no">3</span>
+            <h2 class="h5">Check out and get your e-invoice</h2>
+            <p class="text-body-secondary mb-0">Pay by card or at the counter, then download your invoice as a PDF.</p>
+        </div>
+    </div>
+</section>

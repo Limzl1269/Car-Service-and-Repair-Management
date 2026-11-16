@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+.claude/
+.DS_Store
+
+# Local SQLite database: created and seeded automatically on first run
+*.db
+*.db-shm
+*.db-wal
+
+# Profile pictures uploaded at runtime
+wwwroot/uploads/

@@ -1,0 +1,92 @@
+Electronic Repair Workshop System - database structure (improved, 3NF)
+Matches the classes in /Models. The SQLite file repair.db is created from them on first run.
+
+Table: Customers
+- CustomerId (Primary Key)
+- FullName
+- Email (Unique)
+- PhoneNumber
+- PasswordHash
+- ProfileImagePath (nullable)
+- CreatedAt
+
+Table: Staff
+- StaffId (Primary Key)
+- FullName
+- Email (Unique)
+- PasswordHash
+
+Table: DeviceModels
+- DeviceModelId (Primary Key)
+- Brand
+- ModelName
+
+Table: SpareParts
+- SparePartId (Primary Key)
+- DeviceModelId (Foreign Key -> DeviceModels)
+- PartName
+- UnitPrice
+- StockQuantity
+
+Table: Appointments
+- AppointmentId (Primary Key)
+- CustomerId (Foreign Key -> Customers)
+- DeviceModelId (Foreign Key -> DeviceModels)
+- AppointmentDate
+- IsDiagnosticOnly
+- IssueDescription (nullable)
+- Status (Pending, Ongoing, Done)
+- CreatedAt
+
+Table: AppointmentParts (bridge table)
+- AppointmentId (Composite Primary Key, Foreign Key -> Appointments)
+- SparePartId (Composite Primary Key, Foreign Key -> SpareParts)
+- UnitPrice (price at the time of booking)
+
+Table: RepairLogs
+- RepairLogId (Primary Key)
+- AppointmentId (Foreign Key -> Appointments)
+- StaffId (Foreign Key -> Staff)
+- Status (Pending, Ongoing, Done)
+- Notes (nullable)
+- LoggedAt
+
+Table: Invoices
+- InvoiceId (Primary Key)
+- AppointmentId (Foreign Key -> Appointments, Unique: one invoice per appointment)
+- BillingName
+- BillingPhone
+- BillingEmail
+- SubTotal
+- TaxAmount
+- GrandTotal
+- PaymentMethod (Card, Counter)
+- PaymentStatus (Unpaid, Paid)
+- PaymentDate (nullable)
+- IssuedAt
+
+Relationships
+- Customers 1 --- M Appointments
+- DeviceModels 1 --- M SpareParts
+- DeviceModels 1 --- M Appointments
+- Appointments M --- M SpareParts (through AppointmentParts)
+- Appointments 1 --- 1 Invoices
+- Appointments 1 --- M RepairLogs
+- Staff 1 --- M RepairLogs
+
+What changed from the first sketch, and why
+- Staff table added. Staff need a login, and RepairJobs.TechnicianName was free text repeated on every row;
+  it is now a StaffId foreign key.
+- Devices (one row per customer, Brand and Model typed as text) became DeviceModels, a shared catalogue the
+  customer picks from. This removes repeated brand/model text.
+- SpareParts.BrandCompatibility (text) became DeviceModelId (foreign key), so the system can list exactly the
+  parts that fit the chosen device.
+- AppointmentParts uses a composite primary key (AppointmentId + SparePartId) instead of a separate ApptPartID.
+  QuantityUsed was dropped (a part is replaced once per appointment) and UnitPrice was added so that an old
+  invoice keeps its price when the catalogue price changes later.
+- RepairJobs became RepairLogs: one row per status update (who, when, new status, note), which is the history
+  shown on the staff dashboard.
+- RepairServices was removed: nothing referenced it. The in-store diagnostic is the IsDiagnosticOnly flag on
+  Appointments.
+- Invoices gained PaymentMethod, IssuedAt and the billing contact typed at checkout.
+- Customers gained ProfileImagePath and CreatedAt; Email is unique in both Customers and Staff.
