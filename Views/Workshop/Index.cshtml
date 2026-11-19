@@ -1,0 +1,73 @@
+@model List<Appointment>
+@{
+    ViewData["Title"] = "Appointments";
+    var query = Context.Request.Query;
+}
+
+<div class="toolbar">
+    <h1>Appointments</h1>
+    <form method="get" class="filters" role="search">
+        <input name="q" value="@query["q"]" class="form-control" placeholder="Reference, plate or name" aria-label="Search appointments" />
+        <select name="status" class="form-select" aria-label="Stage">
+            <option value="">Every stage</option>
+            @foreach (var s in Enum.GetValues<AppointmentStatus>())
+            {
+                <option value="@s" selected="@(query["status"] == s.ToString())">@s.Label()</option>
+            }
+        </select>
+        <select name="type" class="form-select" aria-label="Type">
+            <option value="">Service and repair</option>
+            <option value="Service" selected="@(query["type"] == "Service")">Service</option>
+            <option value="Repair" selected="@(query["type"] == "Repair")">Repair</option>
+        </select>
+        <button type="submit" class="btn btn-quiet">@Html.Icon("search") Filter</button>
+    </form>
+</div>
+
+<div class="glass">
+    @if (Model.Count == 0)
+    {
+        <p class="empty mb-0">No appointments match.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>Reference</th><th>When</th><th>Customer</th><th>Car</th><th>Job</th><th>Stage</th><th class="num">Total</th><th>Payment</th></tr></thead>
+                <tbody>
+                    @foreach (var a in Model)
+                    {
+                        <tr>
+                            <td><a class="ref" asp-action="Details" asp-route-id="@a.AppointmentId">@a.ReferenceCode</a></td>
+                            <td class="text-nowrap">@a.ScheduledAt.Day()<span class="d-block text-muted small">@a.ScheduledAt.Time()</span></td>
+                            <td>@a.Customer.FullName<span class="d-block text-muted small">@a.Customer.PhoneNumber</span></td>
+                            <td>@a.Vehicle.PlateNumber<span class="d-block text-muted small">@a.Vehicle.CarModel.ModelName</span></td>
+                            <td>@a.Title</td>
+                            <td><span class="chip chip-@a.Status">@a.Status.Label()</span></td>
+                            <td class="num">@a.TotalCharge.Rm()</td>
+                            <td>
+                                @if (a.IsSettled)
+                                {
+                                    <span class="chip chip-Paid">Settled</span>
+                                }
+                                else if (a.AwaitingCounter > 0)
+                                {
+                                    <span class="chip chip-Pending">At counter</span>
+                                }
+                                else if (a.IsRepair && !a.InvoiceFinal)
+                                {
+                                    <span class="text-muted small">Invoice pending</span>
+                                }
+                                else
+                                {
+                                    <span class="chip chip-Pending">@a.BalanceDue.Rm() due</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+<p class="text-muted small mt-2">Showing the latest @Model.Count appointment@(Model.Count == 1 ? "" : "s"), newest first.</p>

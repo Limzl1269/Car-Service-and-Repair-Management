@@ -1,77 +1,140 @@
-using ElectronicRepairSystem.Data;
-using ElectronicRepairSystem.Models;
-using ElectronicRepairSystem.Services;
+using CarServiceAndRepairManagement.Data;
+using CarServiceAndRepairManagement.Models;
+using CarServiceAndRepairManagement.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace ElectronicRepairSystem.Controllers;
+namespace CarServiceAndRepairManagement.Controllers;
 
+// Module 2: Staff Management. Separate staff sign-in, the dashboard, own profile, and the team list.
 [Authorize(Roles = "Staff")]
-public class StaffController(AppDbContext db) : Controller
+public class StaffController(AppDbContext db, IWebHostEnvironment env) : Controller
 {
-    public async Task<IActionResult> Dashboard() => View(await LoadDashboard());
+    [HttpGet, AllowAnonymous]
+    public IActionResult Login() => View();
 
-    // AJAX: the dashboard re-fetches just its tables after a notification or a status change.
-    public async Task<IActionResult> Tables() => PartialView("_Tables", await LoadDashboard());
-
-    // AJAX: changes an appointment's status and records who did it in the repair log.
-    [HttpPost]
-    public async Task<IActionResult> UpdateStatus(int id, AppointmentStatus status, string? notes)
+    [HttpPost, AllowAnonymous]
+    public async Task<IActionResult> Login(LoginViewModel model, string? returnUrl)
     {
-        notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
-        var appointment = await db.Appointments.FindAsync(id);
+        if (!ModelState.IsValid) return View(model);
 
-        if (appointment == null) return NotFound("That appointment no longer exists.");
-        if (!ModelState.IsValid || !Enum.IsDefined(status)) return BadRequest("Please choose a valid status.");
-        if (notes?.Length > 500) return BadRequest("Notes must be 500 characters or fewer.");
-        if (appointment.Status == status && notes == null) return BadRequest("Choose a different status or add a note.");
-
-        appointment.Status = status;
-        db.RepairLogs.Add(new RepairLog { AppointmentId = id, StaffId = User.Id(), Status = status, Notes = notes });
-        await db.SaveChangesAsync();
-        return Ok();
-    }
-
-    // AJAX: records a pay-at-counter payment and logs who took it.
-    // One-way on purpose: a paid invoice is never set back to unpaid.
-    [HttpPost]
-    public async Task<IActionResult> MarkPaid(int id)
-    {
-        var invoice = await db.Invoices.Include(i => i.Appointment).FirstOrDefaultAsync(i => i.AppointmentId == id);
-        if (invoice == null) return NotFound("That appointment no longer exists.");
-        if (invoice.PaymentStatus == PaymentStatus.Paid) return BadRequest("This invoice is already paid.");
-
-        invoice.PaymentStatus = PaymentStatus.Paid;
-        invoice.PaymentDate = DateTime.Now;
-        db.RepairLogs.Add(new RepairLog
+        var email = Normalise(model.Email);
+        var staff = await db.Staff.FirstOrDefaultAsync(s => s.Email == email);
+        if (staff == null || !Passwords.Verify(staff.PasswordHash, model.Password))
         {
-            AppointmentId = id,
-            StaffId = User.Id(),
-            Status = invoice.Appointment.Status,
-            Notes = "Payment received at the counter.",
-        });
-        await db.SaveChangesAsync();
-        return Ok();
+            ModelState.AddModelError("", "Incorrect email or password.");
+            return View(model);
+        }
+
+        await HttpContext.SignInUserAsync(staff.StaffId, staff.FullName, "Staff");
+        return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : RedirectToAction(nameof(Dashboard));
     }
 
-    private async Task<DashboardViewModel> LoadDashboard() => new(
-        await db.Appointments
+    public async Task<IActionResult> Dashboard()
+    {
+        var today = DateTime.Today;
+        var tomorrow = today.AddDays(1);
+        var appointments = await db.Appointments
             .Include(a => a.Customer)
-            .Include(a => a.DeviceModel)
-            .Include(a => a.Invoice)
-            .Include(a => a.Parts).ThenInclude(p => p.SparePart)
-            .OrderByDescending(a => a.AppointmentDate)
-            .ToListAsync(),
-        await db.RepairLogs
-            .Include(l => l.Staff)
-            .Include(l => l.Appointment).ThenInclude(a => a.Customer)
-            .Include(l => l.Appointment).ThenInclude(a => a.DeviceModel)
-            .OrderByDescending(l => l.LoggedAt)
-            .ToListAsync(),
-        await db.SpareParts
-            .Include(p => p.DeviceModel)
-            .Where(p => p.StockQuantity <= SparePart.LowStockThreshold)
-            .OrderBy(p => p.StockQuantity).ThenBy(p => p.PartName)
-            .ToListAsync());
+            .Include(a => a.Vehicle).ThenInclude(v => v.CarModel)
+            .Include(a => a.ServicePackage)
+            .Where(a => a.Status != AppointmentStatus.Completed || (a.ScheduledAt >= today && a.ScheduledAt < tomorrow))
+            .OrderBy(a => a.ScheduledAt)
+            .ToListAsync();
+
+        return View(new StaffDashboardViewModel(
+            appointments.Where(a => a.ScheduledAt >= today && a.ScheduledAt < tomorrow).ToList(),
+            appointments.Where(a => a.Status != AppointmentStatus.Completed).ToList(),
+            await db.Parts.Where(p => p.QuantityInStock <= p.LowStockThreshold).OrderBy(p => p.QuantityInStock).ToListAsync(),
+            await db.AppointmentLogs.Include(l => l.Appointment).OrderByDescending(l => l.CreatedAt).Take(12).ToListAsync(),
+            await db.Payments.CountAsync(p => p.Status == PaymentStatus.Pending)));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Profile()
+    {
+        var staff = await Me();
+        return View(new ProfileViewModel
+        {
+            FullName = staff.FullName, Email = staff.Email, PhoneNumber = staff.PhoneNumber, ProfileImagePath = staff.ProfileImagePath,
+        });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Profile(ProfileViewModel model)
+    {
+        var staff = await Me();
+        model.ProfileImagePath = staff.ProfileImagePath;
+        ProfilePictures.Validate(model.Picture, ModelState);
+        var email = Normalise(model.Email);
+        if (ModelState.IsValid && await db.Staff.AnyAsync(s => s.Email == email && s.StaffId != staff.StaffId))
+            ModelState.AddModelError(nameof(model.Email), "Another staff account already uses this email.");
+        if (!ModelState.IsValid) return View(model);
+
+        var oldPicture = staff.ProfileImagePath;
+        if (model.Picture != null) staff.ProfileImagePath = await ProfilePictures.SaveAsync(model.Picture, env.WebRootPath);
+        staff.FullName = model.FullName.Trim();
+        staff.Email = email;
+        staff.PhoneNumber = model.PhoneNumber.Trim();
+        await db.SaveChangesAsync();
+        // The old picture goes only after the new path is saved, so a failed save never leaves a broken link.
+        if (staff.ProfileImagePath != oldPicture) ProfilePictures.Delete(oldPicture, env.WebRootPath);
+
+        await HttpContext.SignInUserAsync(staff.StaffId, staff.FullName, "Staff");
+        TempData["Success"] = "Profile saved.";
+        return RedirectToAction(nameof(Profile));
+    }
+
+    public async Task<IActionResult> Team()
+    {
+        ViewBag.MyId = User.Id();
+        return View(await db.Staff.OrderBy(s => s.FullName).ToListAsync());
+    }
+
+    [HttpGet]
+    public IActionResult NewStaff() => View();
+
+    [HttpPost]
+    public async Task<IActionResult> NewStaff(RegisterViewModel model)
+    {
+        var email = Normalise(model.Email);
+        if (ModelState.IsValid && await db.Staff.AnyAsync(s => s.Email == email))
+            ModelState.AddModelError(nameof(model.Email), "A staff account with this email already exists.");
+        if (!ModelState.IsValid) return View(model);
+
+        var staff = new Staff
+        {
+            FullName = model.FullName.Trim(), Email = email, PhoneNumber = model.PhoneNumber.Trim(), PasswordHash = Passwords.Hash(model.Password),
+        };
+        db.Staff.Add(staff);
+        await db.SaveChangesAsync();
+
+        TempData["Success"] = $"{staff.FullName} can now sign in to the staff portal.";
+        return RedirectToAction(nameof(Team));
+    }
+
+    // Staff may remove other staff accounts, never their own (the Team page hides the button too).
+    // Their entries in the appointment logs stay, with the name kept on each entry.
+    [HttpPost]
+    public async Task<IActionResult> DeleteStaff(int id)
+    {
+        if (id == User.Id())
+        {
+            TempData["Error"] = "You cannot delete your own account. Ask another member of staff to do it.";
+            return RedirectToAction(nameof(Team));
+        }
+        if (await db.Staff.FindAsync(id) is not { } staff) return NotFound();
+
+        db.Staff.Remove(staff);
+        await db.SaveChangesAsync();
+        ProfilePictures.Delete(staff.ProfileImagePath, env.WebRootPath);
+
+        TempData["Success"] = $"{staff.FullName}'s account was deleted. Their log entries are kept.";
+        return RedirectToAction(nameof(Team));
+    }
+
+    private async Task<Staff> Me() => (await db.Staff.FindAsync(User.Id()))!;
+
+    private static string Normalise(string email) => email.Trim().ToLowerInvariant();
 }

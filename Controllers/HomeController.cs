@@ -1,19 +1,23 @@
 using System.Diagnostics;
+using CarServiceAndRepairManagement.Data;
+using CarServiceAndRepairManagement.Models;
 using Microsoft.AspNetCore.Mvc;
-using ElectronicRepairSystem.Models;
+using Microsoft.EntityFrameworkCore;
 
-namespace ElectronicRepairSystem.Controllers;
+namespace CarServiceAndRepairManagement.Controllers;
 
-public class HomeController : Controller
+public class HomeController(AppDbContext db) : Controller
 {
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
+        ViewBag.Packages = await db.ServicePackages.OrderBy(p => p.ServicePackageId).ToListAsync();
+        ViewBag.Lineup = await db.CarModels.OrderBy(m => m.Brand).ThenBy(m => m.ModelName).ToListAsync();
         return View();
     }
 
+    public IActionResult About() => View();
+
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
-    {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
-    }
+    public IActionResult Error() =>
+        View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
 }

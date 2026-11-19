@@ -1,0 +1,71 @@
+@{
+    ViewData["Title"] = "About the workshop";
+}
+
+@section Head {
+    <link rel="stylesheet" href="~/lib/effect-atlas/scroll-story/effect.css" />
+}
+
+<section class="about-hero">
+    <p class="eyebrow">About us</p>
+    <h1 class="story-heading col-lg-9" data-story="one brand">A workshop that works on one brand</h1>
+    <p class="lead col-lg-8 mt-3">@Workshop.Name started in 2014 as two lifts and a parts shelf in Segambut. We chose to work on @Workshop.Brand cars only, and that is still the rule.</p>
+</section>
+
+<section class="section-tight">
+    <div class="row g-4">
+        <div class="col-lg-7 reveal">
+            <div class="glass panel-lg h-100">
+                <h2 class="h3">Our story</h2>
+                <p class="text-muted-2">Working on one family of engines means our technicians learn them properly, and the parts room carries what those engines need. Oil filters, brake pads and coolant for every model in the lineup are on the shelf, so a routine service does not wait on a delivery.</p>
+                <p class="text-muted-2 mb-0">Today we run three bays, six days a week, for owners across the Klang Valley. Most of them book online, check in with the QR pass and follow the work from their phone.</p>
+            </div>
+        </div>
+        <div class="col-lg-5 reveal">
+            <div class="glass panel-lg h-100">
+                <span class="text-accent">@Html.Icon("shield", "i i-lg")</span>
+                <h2 class="h3 mt-3">Our quality guarantee</h2>
+                <p class="text-muted-2 mb-0">Workmanship on every service and repair is guaranteed for 6 months or 10,000 km, whichever comes first. If the same fault comes back in that time, we fix it with no labour charge. Parts carry their maker's warranty on top.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section-tight">
+    <div class="glass panel-lg reveal">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-5">
+                <span class="text-accent">@Html.Icon("users", "i i-lg")</span>
+                <h2 class="h3 mt-3 mb-0">Certified technicians</h2>
+            </div>
+            <div class="col-lg-7">
+                <p class="text-muted-2">Every technician on the floor has passed the @Workshop.Brand service technician programme and renews it every two years.</p>
+                <p class="text-muted-2 mb-0">Juniors work beside a senior for their first year, and a senior technician signs off every repair before the car leaves the bay.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section-tight" aria-labelledby="values-title">
+    <h2 id="values-title" class="mb-4 reveal">How we work</h2>
+    <div class="row g-4">
+        <div class="col-md-4 reveal"><div class="glass panel h-100 value"><h3>The old part comes back to you</h3><p class="text-muted-2 mb-0">Anything we replace goes in a labelled bag on the passenger seat, so you can see why it came off.</p></div></div>
+        <div class="col-md-4 reveal"><div class="glass panel h-100 value"><h3>You see the bill line by line</h3><p class="text-muted-2 mb-0">Every part, its price and the labour are on your receipt before you pay the balance.</p></div></div>
+        <div class="col-md-4 reveal"><div class="glass panel h-100 value"><h3>Fixed prices where the work is predictable</h3><p class="text-muted-2 mb-0">Routine services are priced up front. Repairs start with an inspection, so the price comes from your car and not a guess.</p></div></div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="glass panel-lg reveal">
+        <p class="statement story-heading mb-4" data-story="can wait">We would rather tell you a part can wait than sell you one you do not need.</p>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-primary" asp-controller="Booking" asp-action="Service">Book a service @Html.Arrow()</a>
+            <a class="btn btn-quiet" asp-controller="Booking" asp-action="Repair">Report a fault</a>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/lib/effect-atlas/scroll-story/effect.js"></script>
+    <script src="~/js/home.js" asp-append-version="true"></script>
+}

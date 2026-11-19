@@ -1,0 +1,14 @@
+@model Appointment
+@* QR Code E-Pass: the reference code as a QR (QRCoder), shown at the service desk to check in. *@
+<div class="epass">
+    <div>
+        <div class="eyebrow mb-1">@(Model.IsRepair ? "Repair" : "Service") E-Pass</div>
+        <div class="code mb-3">@Model.ReferenceCode</div>
+        <dl>
+            <dt>Car</dt><dd>@Model.Vehicle.CarModel.DisplayName, @Model.Vehicle.PlateNumber</dd>
+            <dt>When</dt><dd>@Model.ScheduledAt.Stamp()</dd>
+            <dt>Job</dt><dd>@Model.Title</dd>
+        </dl>
+    </div>
+    <div class="qr"><img src="@PdfService.QrDataUri(Model.ReferenceCode)" alt="QR code for booking @Model.ReferenceCode" /></div>
+</div>

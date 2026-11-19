@@ -1,0 +1,23 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "My profile";
+    ViewData["Controller"] = "Staff";
+}
+
+<div class="toolbar"><h1>My profile</h1></div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <partial name="_ProfileForm" model="Model" />
+    </div>
+    <div class="col-lg-5">
+        <section class="glass panel">
+            <h2 class="h5">Your account</h2>
+            <p class="text-muted-2 mb-0">Staff accounts cannot delete themselves, so the appointment logs always show who did what. Another member of staff can remove your account from the Team page.</p>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

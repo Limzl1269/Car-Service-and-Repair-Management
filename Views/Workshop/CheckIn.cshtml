@@ -1,0 +1,62 @@
+@model List<Appointment>
+@{
+    ViewData["Title"] = "Check-in";
+}
+
+<div class="toolbar">
+    <div>
+        <h1>Check-in</h1>
+        <p class="text-muted-2 mb-0">Scan the customer's E-Pass, or type the reference code. A booked car is checked in straight away.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <section class="glass panel-lg">
+            <div class="scanner mb-3">
+                <video id="camera" playsinline muted hidden></video>
+                <div class="frame" aria-hidden="true" hidden></div>
+                <div class="idle" id="scanner-status">@Html.Icon("camera", "i i-lg")<p class="mt-2 mb-0">The camera starts when you press Scan</p></div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="scan" class="btn btn-primary">@Html.Icon("scan") Scan E-Pass</button>
+                <button type="button" id="stop" class="btn btn-quiet" hidden>Stop camera</button>
+            </div>
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <form asp-action="CheckIn" method="post" id="checkin-form" class="glass panel mb-4">
+            <h2 class="h5 mb-3">Type the code</h2>
+            <label for="code" class="form-label">Reference code</label>
+            <div class="input-group">
+                <input id="code" name="code" class="form-control mono text-uppercase" placeholder="TAC-XXXXXX" maxlength="12" autocomplete="off" required />
+                <button type="submit" class="btn btn-primary">Check in</button>
+            </div>
+        </form>
+
+        <section class="glass panel">
+            <h2 class="h5 mb-2">Still to arrive today</h2>
+            @if (Model.Count == 0)
+            {
+                <p class="text-muted mb-0">No cars waiting to be checked in today.</p>
+            }
+            else
+            {
+                <ul class="rows">
+                    @foreach (var a in Model)
+                    {
+                        <li>
+                            <span>@a.ScheduledAt.Time(), @a.Vehicle.PlateNumber<span class="d-block meta">@a.Customer.FullName, @a.Title</span></span>
+                            <a class="ref" asp-action="Details" asp-route-id="@a.AppointmentId">@a.ReferenceCode</a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jsqr/jsQR.min.js"></script>
+    <script src="~/js/checkin.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,102 @@
+@model CustomerDashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="toolbar">
+    <div>
+        <h1>Dashboard</h1>
+        <p class="text-muted-2 mb-0">@Model.VehicleCount car@(Model.VehicleCount == 1 ? "" : "s") in your garage. Progress below updates by itself while the workshop works.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" asp-controller="Booking" asp-action="Service">Book a service</a>
+        <a class="btn btn-quiet" asp-controller="Booking" asp-action="Repair">Report a fault</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <h2 class="h4 mb-3">Current bookings</h2>
+        @if (Model.Active.Count == 0)
+        {
+            <div class="glass empty">
+                @Html.Icon("calendar")
+                <p class="mb-0">Nothing booked. When you book, your E-Pass and live progress appear here.</p>
+            </div>
+        }
+        @foreach (var a in Model.Active)
+        {
+            <article class="glass panel-lg mb-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+                    <div>
+                        <div class="eyebrow mb-1">@a.Vehicle.Label</div>
+                        <h3 class="h4 mb-0">@a.Title</h3>
+                    </div>
+                    <span class="chip chip-@a.Status" data-status-for="@a.AppointmentId">@a.Status.Label()</span>
+                </div>
+                <partial name="_Tracker" model="a" />
+                <div class="mt-4"><partial name="_EPass" model="a" /></div>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+                    <span class="text-muted">
+                        @if (a.BalanceDue > 0)
+                        {
+                            <span class="chip chip-Pending">Balance due @a.BalanceDue.Rm()</span>
+                        }
+                        else if (a.AwaitingCounter > 0)
+                        {
+                            <span>Pay @a.AwaitingCounter.Rm() at the counter</span>
+                        }
+                    </span>
+                    <a class="btn btn-quiet btn-sm" asp-action="Details" asp-route-id="@a.AppointmentId">Open booking @Html.Arrow()</a>
+                </div>
+            </article>
+        }
+
+        <h2 class="h4 mt-5 mb-3">Past visits</h2>
+        <div class="glass">
+            @if (Model.History.Count == 0)
+            {
+                <p class="empty mb-0">Completed visits and their receipts will be listed here.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead><tr><th>Reference</th><th>Job</th><th>Car</th><th>Date</th><th class="num">Paid</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var a in Model.History)
+                            {
+                                <tr>
+                                    <td><span class="ref">@a.ReferenceCode</span></td>
+                                    <td>@a.Title</td>
+                                    <td>@a.Vehicle.PlateNumber</td>
+                                    <td>@a.ScheduledAt.Day()</td>
+                                    <td class="num">@a.Payments.Sum(p => p.Amount).Rm()</td>
+                                    <td class="text-end text-nowrap">
+                                        <a asp-action="Details" asp-route-id="@a.AppointmentId">Details</a>
+                                        <span class="text-muted mx-1">|</span>
+                                        <a asp-action="Receipt" asp-route-id="@a.AppointmentId">Receipt</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <partial name="_Loyalty" model="(Model.Customer.LoyaltyPoints, Model.Loyalty.AsEnumerable())" />
+        <section class="glass panel mt-4">
+            <h2 class="h5">Your garage</h2>
+            <p class="text-muted-2">Keep your cars up to date so the right parts are ready.</p>
+            <a class="btn btn-quiet btn-sm" asp-controller="Garage" asp-action="Index">@Html.Icon("car") Open my garage</a>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script src="~/js/live.js" asp-append-version="true"></script>
+}

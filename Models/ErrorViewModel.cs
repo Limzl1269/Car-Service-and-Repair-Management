@@ -1,4 +1,4 @@
-namespace ElectronicRepairSystem.Models;
+namespace CarServiceAndRepairManagement.Models;
 
 public class ErrorViewModel
 {

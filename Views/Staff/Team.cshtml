@@ -1,0 +1,54 @@
+@model List<Staff>
+@{
+    ViewData["Title"] = "Team";
+    var myId = (int)ViewBag.MyId;
+}
+
+<div class="toolbar">
+    <h1>Team</h1>
+    <a class="btn btn-primary" asp-action="NewStaff">@Html.Icon("plus") Add a staff member</a>
+</div>
+
+<div class="glass">
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var s in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                @if (s.ProfileImagePath != null)
+                                {
+                                    <img src="@s.ProfileImagePath" alt="" class="avatar-sm" />
+                                }
+                                else
+                                {
+                                    <span class="avatar-sm avatar-empty d-inline-grid" style="font-size: .875rem">@s.FullName.FirstOrDefault()</span>
+                                }
+                                @s.FullName
+                            </div>
+                        </td>
+                        <td>@s.Email</td>
+                        <td>@s.PhoneNumber</td>
+                        <td>@s.CreatedAt.Day()</td>
+                        <td class="text-end">
+                            @if (s.StaffId == myId)
+                            {
+                                <span class="text-muted small">You</span>
+                            }
+                            else
+                            {
+                                <form asp-action="DeleteStaff" asp-route-id="@s.StaffId" method="post"
+                                      data-confirm="Delete @s.FullName's staff account? They will no longer be able to sign in. Their entries in the appointment logs stay.">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Delete @s.FullName">@Html.Icon("trash") Delete</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

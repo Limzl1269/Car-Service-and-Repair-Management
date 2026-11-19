@@ -1,0 +1,74 @@
+@model VehicleViewModel
+@{
+    var id = ViewContext.RouteData.Values["id"];
+    ViewData["Title"] = id == null ? "Add a car" : "Edit car";
+    var brands = (List<string>)ViewBag.Brands;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <form asp-action="Vehicle" asp-route-id="@id" asp-route-returnUrl="@ViewBag.ReturnUrl" method="post" class="glass panel-lg">
+            <h1 class="h2 mb-1">@ViewData["Title"]</h1>
+            <p class="text-muted-2 mb-4">Models come from the list we service, so the technicians know exactly which parts to prepare.</p>
+            <div asp-validation-summary="ModelOnly" class="alert alert-err" role="alert"></div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-5">
+                    <label asp-for="Brand" class="form-label"></label>
+                    <select asp-for="Brand" asp-items="@(new SelectList(brands))" class="form-select" data-models-url="@Url.Action("Models")"></select>
+                    <span asp-validation-for="Brand"></span>
+                </div>
+                <div class="col-md-7">
+                    <label asp-for="CarModelId" class="form-label"></label>
+                    <select asp-for="CarModelId" asp-items="ViewBag.Models" class="form-select">
+                        <option value="">Choose a model</option>
+                    </select>
+                    <span asp-validation-for="CarModelId"></span>
+                </div>
+            </div>
+            <div class="row g-3 mb-4">
+                <div class="col-md-5">
+                    <label asp-for="PlateNumber" class="form-label"></label>
+                    <input asp-for="PlateNumber" class="form-control text-uppercase" autocomplete="off" placeholder="WXY 1234" maxlength="12" />
+                    <span asp-validation-for="PlateNumber"></span>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label asp-for="Year" class="form-label"></label>
+                    <input asp-for="Year" type="number" min="1990" max="@(DateTime.Today.Year + 1)" class="form-control" placeholder="@DateTime.Today.Year" />
+                    <span asp-validation-for="Year"></span>
+                </div>
+                <div class="col-6 col-md-4">
+                    <label asp-for="Color" class="form-label">Colour</label>
+                    <input asp-for="Color" class="form-control" list="colours" autocomplete="off" />
+                    <datalist id="colours">
+                        @foreach (var c in new[] { "White", "Silver", "Grey", "Black", "Red", "Blue", "Bronze", "Pearl white" })
+                        {
+                            <option value="@c"></option>
+                        }
+                    </datalist>
+                    <span asp-validation-for="Color"></span>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Save car</button>
+                <a class="btn btn-quiet" asp-action="Index">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // AJAX: when the brand changes, load its models from Car Type Management.
+        const brand = document.getElementById('Brand');
+        const model = document.getElementById('CarModelId');
+        brand.addEventListener('change', async () => {
+            model.replaceChildren(new Option('Loading models...', ''));
+            const response = await fetch(`${brand.dataset.modelsUrl}?brand=${encodeURIComponent(brand.value)}`);
+            const models = response.ok ? await response.json() : [];
+            model.replaceChildren(new Option(models.length ? 'Choose a model' : 'No models for this brand', ''),
+                ...models.map(m => new Option(`${m.name} (${m.body})`, m.id)));
+        });
+    </script>
+}

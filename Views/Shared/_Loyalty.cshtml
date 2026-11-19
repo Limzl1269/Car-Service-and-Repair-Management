@@ -1,0 +1,31 @@
+@model (int Points, IEnumerable<LoyaltyTransaction> History)
+@* Loyalty balance and history: on the dashboard and the profile page. *@
+<section class="glass panel" aria-labelledby="loyalty-title">
+    <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+        <div>
+            <h2 class="h5 mb-1" id="loyalty-title">Loyalty points</h2>
+            <p class="text-muted mb-0">1 point per RM 1 paid. 100 points take RM 10 off a bill.</p>
+        </div>
+        <span class="text-accent">@Html.Icon("coins", "i i-lg")</span>
+    </div>
+    <div class="stat px-0 pb-2">
+        <div class="figure">@Model.Points.ToString("N0")</div>
+        <div class="sub">Worth @LoyaltyService.DiscountFor(Model.Points).Rm() off your next bill</div>
+    </div>
+    @if (Model.History.Any())
+    {
+        <ul class="rows">
+            @foreach (var t in Model.History)
+            {
+                <li>
+                    <span>@t.Description<span class="d-block meta">@t.CreatedAt.Day()</span></span>
+                    <span class="@(t.Points > 0 ? "text-accent" : "text-muted-2") fw-semibold">@(t.Points > 0 ? "+" : "")@t.Points</span>
+                </li>
+            }
+        </ul>
+    }
+    else
+    {
+        <p class="text-muted mb-0">No points yet. They are added when a visit is completed.</p>
+    }
+</section>

@@ -1,0 +1,72 @@
+@model ServiceBookingViewModel
+@{
+    ViewData["Title"] = "Book a service";
+    var packages = (List<ServicePackage>)ViewBag.Packages;
+    var points = (int)ViewBag.Points;
+}
+
+<div class="toolbar">
+    <div>
+        <h1>Book a service</h1>
+        <p class="text-muted-2 mb-0">Fixed price, paid at checkout. Bring the car on the day and show your E-Pass.</p>
+    </div>
+</div>
+
+<form asp-action="Service" method="post" id="booking" class="row g-4" data-slots-url="@Url.Action("Slots")" data-min="@ViewBag.MinDate" data-max="@ViewBag.MaxDate">
+    <div class="col-lg-8">
+        <div asp-validation-summary="ModelOnly" class="alert alert-err" role="alert"></div>
+        <partial name="_PickVehicle" model="Model" />
+
+        <section class="glass panel form-section">
+            <h2><span class="step-dot">2</span> Service package</h2>
+            <div class="choice-grid">
+                @foreach (var p in packages)
+                {
+                    <label class="choice">
+                        <input type="radio" asp-for="ServicePackageId" value="@p.ServicePackageId" data-price="@p.Price" data-name="@p.Name" />
+                        <span class="fw-semibold">@p.Name</span>
+                        <span class="price">@p.Price.Rm()</span>
+                        <span class="text-muted small">About @((p.DurationMinutes / 60.0).ToString("0.#")) hour@(p.DurationMinutes == 60 ? "" : "s") in the bay. @p.Summary</span>
+                    </label>
+                }
+            </div>
+            <span asp-validation-for="ServicePackageId"></span>
+        </section>
+
+        <partial name="_PickSlot" model="Model" />
+
+        <section class="glass panel form-section">
+            <h2><span class="step-dot">4</span> Payment</h2>
+            <div class="mb-4">
+                <label asp-for="PointsToRedeem" class="form-label"></label>
+                <select asp-for="PointsToRedeem" class="form-select" data-balance="@points">
+                    @for (var p = 0; p <= points / LoyaltyService.PointsPerBlock * LoyaltyService.PointsPerBlock; p += LoyaltyService.PointsPerBlock)
+                    {
+                        <option value="@p">@(p == 0 ? "Do not use points" : $"{p} points, {LoyaltyService.DiscountFor(p).Rm()} off")</option>
+                    }
+                </select>
+                <div class="form-text">You have @points.ToString("N0") points. 100 points take RM 10 off.</div>
+                <span asp-validation-for="PointsToRedeem"></span>
+            </div>
+            <partial name="_PaymentMethods" model="Model" />
+        </section>
+    </div>
+
+    <div class="col-lg-4">
+        <aside class="glass panel position-sticky" style="top: 96px">
+            <h2 class="h5 mb-3">Summary</h2>
+            <ul class="money mb-4" id="summary" data-points-value="@LoyaltyService.RinggitPerBlock" data-points-block="@LoyaltyService.PointsPerBlock">
+                <li><span id="sum-name" class="text-muted-2">No package chosen</span><span id="sum-price">RM 0.00</span></li>
+                <li class="text-muted-2"><span>Loyalty points</span><span id="sum-discount">-RM 0.00</span></li>
+                <li class="total"><span>To pay</span><span id="sum-total">RM 0.00</span></li>
+            </ul>
+            <button type="submit" class="btn btn-primary w-100">Confirm and pay @Html.Arrow()</button>
+            <p class="form-text mt-3 mb-0">You earn 1 loyalty point per RM 1 paid once the service is completed.</p>
+        </aside>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/booking.js" asp-append-version="true"></script>
+}

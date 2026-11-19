@@ -1,0 +1,22 @@
+@model ScheduleViewModel
+@* Simulated checkout: no card details are taken. Card and online banking count as paid; the counter is settled at the desk. *@
+@{
+    var options = new (PaymentMethod Method, string Detail)[]
+    {
+        (PaymentMethod.Card, "Visa or Mastercard, charged now"),
+        (PaymentMethod.OnlineBanking, "FPX transfer from your bank, paid now"),
+        (PaymentMethod.Counter, "Pay at the service desk when you arrive"),
+    };
+}
+<div class="choice-grid">
+    @foreach (var (method, detail) in options)
+    {
+        <label class="choice">
+            <input type="radio" asp-for="PaymentMethod" value="@method" />
+            <span class="fw-semibold">@method.Label()</span>
+            <span class="text-muted small">@detail</span>
+        </label>
+    }
+</div>
+<span asp-validation-for="PaymentMethod"></span>
+<p class="form-text mt-2 mb-0">This is a demonstration checkout: nothing is charged and no card details are asked for.</p>

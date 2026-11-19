@@ -1,212 +1,204 @@
-using System.Globalization;
-using System.Text.Json;
-using System.Text.RegularExpressions;
-using ElectronicRepairSystem.Data;
-using ElectronicRepairSystem.Hubs;
-using ElectronicRepairSystem.Models;
-using ElectronicRepairSystem.Services;
+using System.Security.Cryptography;
+using CarServiceAndRepairManagement.Data;
+using CarServiceAndRepairManagement.Hubs;
+using CarServiceAndRepairManagement.Models;
+using CarServiceAndRepairManagement.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
-namespace ElectronicRepairSystem.Controllers;
+namespace CarServiceAndRepairManagement.Controllers;
 
+// Module 4 (Service appointments, fixed price paid in full) and Module 5 (Repair appointments, diagnostic fee up front).
+// Both share the schedule rules: a car from the garage, a future date as dd/mm/yyyy, and a slot with a free bay.
 [Authorize(Roles = "Customer")]
-public class BookingController(AppDbContext db, IHubContext<NotificationHub> hub) : Controller
+public class BookingController(AppDbContext db, IHubContext<WorkshopHub> hub) : Controller
 {
-    // The step-1 form is kept in TempData (an encrypted cookie) until the booking is confirmed.
-    private const string DraftKey = "BookingDraft";
+    // ---------- Module 4: service ----------
 
-    // My appointments
-    public async Task<IActionResult> Index()
-    {
-        var customerId = User.Id();
-        return View(await db.Appointments
-            .Where(a => a.CustomerId == customerId)
-            .Include(a => a.DeviceModel)
-            .Include(a => a.Invoice)
-            .OrderByDescending(a => a.AppointmentDate)
-            .ToListAsync());
-    }
-
-    // Step 1: device, components (or diagnostic), date and time
     [HttpGet]
-    public Task<IActionResult> Create() => Form(Draft() ?? new BookingViewModel());
+    public async Task<IActionResult> Service(int? package)
+    {
+        if (!await HasVehicle()) return ToGarage(nameof(Service));
+        return await ServiceForm(new ServiceBookingViewModel { ServicePackageId = package });
+    }
 
     [HttpPost]
-    public async Task<IActionResult> Create(BookingViewModel model)
+    public async Task<IActionResult> Service(ServiceBookingViewModel model)
     {
-        if (ModelState.IsValid && (await BuildAppointment(model)).Error is { } error)
-            ModelState.AddModelError("", error);
-        if (!ModelState.IsValid) return await Form(model);
+        var customer = (await db.Customers.FindAsync(User.Id()))!;
+        var package = await db.ServicePackages.FindAsync(model.ServicePackageId);
+        if (ModelState.IsValid && package == null)
+            ModelState.AddModelError(nameof(model.ServicePackageId), "Choose one of the listed packages.");
+        if (ModelState.IsValid && LoyaltyService.CheckRedemption(model.PointsToRedeem, customer.LoyaltyPoints, package!.Price) is { } pointsError)
+            ModelState.AddModelError(nameof(model.PointsToRedeem), pointsError);
+        var schedule = await CheckSchedule(model);
+        if (schedule == null) return await ServiceForm(model);
 
-        TempData[DraftKey] = JsonSerializer.Serialize(model);
-        return RedirectToAction(nameof(Checkout));
+        var appointment = await NewAppointment(AppointmentType.Service, schedule.Value, package!.Price);
+        appointment.ServicePackage = package;
+        appointment.Payments.Add(Payment.For(PaymentPurpose.ServicePackage, package.Price, model.PointsToRedeem,
+            model.PaymentMethod!.Value, LoyaltyService.DiscountFor(model.PointsToRedeem)));
+        LoyaltyService.Redeem(customer, appointment, model.PointsToRedeem);
+        return await Confirm(appointment, customer);
     }
 
-    // AJAX: components for the chosen device with their live stock level
-    [HttpGet]
-    public async Task<IActionResult> Parts(int deviceModelId) => Json(await db.SpareParts
-        .Where(p => p.DeviceModelId == deviceModelId)
-        .OrderBy(p => p.PartName)
-        .Select(p => new { id = p.SparePartId, name = p.PartName, price = p.UnitPrice, stock = p.StockQuantity })
-        .ToListAsync());
+    // ---------- Module 5: repair ----------
 
-    // Step 2: contact details and payment
     [HttpGet]
-    public async Task<IActionResult> Checkout()
+    public async Task<IActionResult> Repair()
     {
-        if (Draft() is not { } draft) return RedirectToAction(nameof(Create));
-        var (appointment, error) = await BuildAppointment(draft);
-        if (appointment == null) return BackToStepOne(error);
+        if (!await HasVehicle()) return ToGarage(nameof(Repair));
+        return await RepairForm(new RepairBookingViewModel());
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Repair(RepairBookingViewModel model)
+    {
+        if (ModelState.IsValid && model.IssueCategory != null && !Workshop.IssueCategories.Contains(model.IssueCategory))
+            ModelState.AddModelError(nameof(model.IssueCategory), "Choose one of the listed areas, or leave it empty.");
+        var schedule = await CheckSchedule(model);
+        if (schedule == null) return await RepairForm(model);
 
         var customer = (await db.Customers.FindAsync(User.Id()))!;
-        ViewBag.Appointment = appointment;
-        return View(new CheckoutViewModel { FullName = customer.FullName, Email = customer.Email, PhoneNumber = customer.PhoneNumber });
+        var appointment = await NewAppointment(AppointmentType.Repair, schedule.Value, Workshop.DiagnosticFee);
+        appointment.IssueCategory = model.IssueCategory;
+        appointment.IssueDescription = model.IssueDescription.Trim();
+        appointment.Payments.Add(Payment.For(PaymentPurpose.DiagnosticFee, Workshop.DiagnosticFee, 0, model.PaymentMethod!.Value, 0));
+        return await Confirm(appointment, customer);
     }
 
-    [HttpPost]
-    public async Task<IActionResult> Checkout(CheckoutViewModel model)
+    // ---------- Shared ----------
+
+    // AJAX: the slots of one day with how many bays are still free.
+    [HttpGet]
+    public async Task<IActionResult> Slots(string date)
     {
-        if (Draft() is not { } draft) return RedirectToAction(nameof(Create));
-        var (appointment, error) = await BuildAppointment(draft);
-        if (appointment == null) return BackToStepOne(error);
+        if (!Format.TryParseDay(date, out var day)) return BadRequest("Enter the date as dd/mm/yyyy.");
+        if (DayError(day) is { } error) return BadRequest(error);
 
-        // A diagnostic has nothing to pay online: the fee is charged at the store.
-        if (appointment.IsDiagnosticOnly) model.PaymentMethod = PaymentMethod.Counter;
-        if (model.PaymentMethod == PaymentMethod.Card) ValidateCard(model);
-        if (!ModelState.IsValid)
+        var booked = await BookedPerSlot(day);
+        return Json(Workshop.Slots.Select(time => new
         {
-            ViewBag.Appointment = appointment;
-            return View(model);
-        }
-
-        var paidNow = model.PaymentMethod == PaymentMethod.Card;
-        var (subTotal, tax, total) = Invoice.Totals(appointment.Parts.Select(p => p.UnitPrice));
-        appointment.CustomerId = User.Id();
-        appointment.Invoice = new Invoice
-        {
-            BillingName = model.FullName.Trim(),
-            BillingPhone = model.PhoneNumber.Trim(),
-            BillingEmail = model.Email.Trim(),
-            SubTotal = subTotal,
-            TaxAmount = tax,
-            GrandTotal = total,
-            PaymentMethod = model.PaymentMethod!.Value,
-            PaymentStatus = paidNow ? PaymentStatus.Paid : PaymentStatus.Unpaid,
-            PaymentDate = paidNow ? DateTime.Now : null,
-        };
-        foreach (var line in appointment.Parts) line.SparePart.StockQuantity--;
-        db.Appointments.Add(appointment);
-
-        try
-        {
-            await db.SaveChangesAsync(); // appointment, invoice and stock are saved together or not at all
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return BackToStepOne("Stock changed while you were checking out. Please review your selection.");
-        }
-        TempData.Remove(DraftKey);
-
-        // Real-time pop-ups on the staff dashboard
-        var device = appointment.DeviceModel.DisplayName;
-        await hub.Clients.All.SendAsync("NewAppointment", $"{appointment.Invoice.BillingName} booked {device} for {appointment.When}.");
-        foreach (var part in appointment.Parts.Select(p => p.SparePart).Where(p => p.StockQuantity <= SparePart.LowStockThreshold))
-        {
-            await hub.Clients.All.SendAsync("StockAlert", part.StockQuantity == 0
-                ? $"{device} {part.PartName} is out of stock."
-                : $"{device} {part.PartName} is running low ({part.StockQuantity} left).");
-        }
-
-        TempData["Success"] = "Booking confirmed. See you at the workshop!";
-        return RedirectToAction(nameof(Receipt), new { id = appointment.AppointmentId });
+            value = time.ToString(@"hh\:mm"),
+            label = time.Slot(),
+            free = Math.Max(0, Workshop.BaysPerSlot - booked.GetValueOrDefault(time)),
+            past = day.Add(time) <= DateTime.Now,
+        }));
     }
 
-    public async Task<IActionResult> Receipt(int id) =>
-        await Mine(id) is { } appointment ? View(appointment) : NotFound();
+    private static string? DayError(DateTime day) =>
+        day < DateTime.Today ? "That date has passed. Pick today or a later date."
+        : day > DateTime.Today.AddDays(Workshop.BookingWindowDays) ? $"We take bookings up to {Workshop.BookingWindowDays} days ahead."
+        : !Workshop.IsOpenOn(day) ? "We are closed on Sundays. Pick another day."
+        : null;
 
-    // The e-invoice PDF is generated on request, never stored.
-    public async Task<IActionResult> DownloadInvoice(int id) =>
-        await Mine(id) is { } appointment
-            ? File(InvoicePdf.Generate(appointment), "application/pdf", $"{appointment.Invoice!.Number}.pdf")
-            : NotFound();
-
-    // Loads one appointment only if it belongs to the logged-in customer.
-    private Task<Appointment?> Mine(int id)
+    private async Task<Dictionary<TimeSpan, int>> BookedPerSlot(DateTime day)
     {
+        var next = day.AddDays(1);
+        var times = await db.Appointments.Where(a => a.ScheduledAt >= day && a.ScheduledAt < next).Select(a => a.ScheduledAt).ToListAsync();
+        return times.GroupBy(t => t.TimeOfDay).ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    // Checks the car, date and slot (the browser checks too, but this is the rule that counts).
+    // Adds model errors and returns the booking time and car only when everything is valid.
+    private async Task<(DateTime When, Vehicle Vehicle)?> CheckSchedule(ScheduleViewModel model)
+    {
+        if (!ModelState.IsValid) return null;
+
         var customerId = User.Id();
-        return db.Appointments
-            .Include(a => a.DeviceModel)
-            .Include(a => a.Invoice)
-            .Include(a => a.Parts).ThenInclude(p => p.SparePart)
-            .FirstOrDefaultAsync(a => a.AppointmentId == id && a.CustomerId == customerId);
-    }
-
-    private BookingViewModel? Draft() =>
-        TempData.Peek(DraftKey) is string json ? JsonSerializer.Deserialize<BookingViewModel>(json) : null;
-
-    private IActionResult BackToStepOne(string? error)
-    {
-        TempData["Error"] = error;
-        return RedirectToAction(nameof(Create));
-    }
-
-    private async Task<IActionResult> Form(BookingViewModel model)
-    {
-        var devices = await db.DeviceModels.OrderBy(d => d.Brand).ThenBy(d => d.ModelName).ToListAsync();
-        ViewBag.Devices = new SelectList(devices, nameof(DeviceModel.DeviceModelId), nameof(DeviceModel.ModelName),
-            model.DeviceModelId, nameof(DeviceModel.Brand));
-        return View("Create", model);
-    }
-
-    // Turns the step-1 form into an unsaved appointment. Runs again at every step because
-    // stock and the clock keep moving: a part can sell out, or the chosen slot can pass.
-    private async Task<(Appointment? Appointment, string? Error)> BuildAppointment(BookingViewModel model)
-    {
-        var device = await db.DeviceModels.FindAsync(model.DeviceModelId);
-        if (device == null) return (null, "Please select your device model.");
-
-        var when = model.Date!.Value.Date.AddHours(model.Hour!.Value);
-        if (when <= DateTime.Now) return (null, "That date and time has already passed. Please pick a later slot.");
-
-        var appointment = new Appointment
+        var vehicle = await db.Vehicles.Include(v => v.CarModel)
+            .FirstOrDefaultAsync(v => v.VehicleId == model.VehicleId && v.CustomerId == customerId && !v.IsArchived);
+        if (vehicle == null)
         {
-            DeviceModel = device,
-            AppointmentDate = when,
-            IsDiagnosticOnly = model.IsDiagnosticOnly,
-            IssueDescription = model.IssueDescription?.Trim(),
-        };
-        if (model.IsDiagnosticOnly) return (appointment, null);
+            ModelState.AddModelError(nameof(model.VehicleId), "Choose one of your vehicles.");
+            return null;
+        }
 
-        var partIds = model.PartIds.Distinct().ToList();
-        var parts = await db.SpareParts
-            .Where(p => p.DeviceModelId == device.DeviceModelId && partIds.Contains(p.SparePartId))
-            .ToListAsync();
-        if (parts.Count == 0 || parts.Count != partIds.Count)
-            return (null, "Select at least one component to replace, or choose the in-store diagnostic.");
-        if (parts.FirstOrDefault(p => p.StockQuantity <= 0) is { } soldOut)
-            return (null, $"{soldOut.PartName} is out of stock. Please update your selection.");
+        var openBooking = await db.Appointments
+            .Where(a => a.VehicleId == vehicle.VehicleId && a.Status != AppointmentStatus.Completed)
+            .Select(a => a.ReferenceCode).FirstOrDefaultAsync();
+        if (openBooking != null)
+            ModelState.AddModelError(nameof(model.VehicleId), $"{vehicle.PlateNumber} already has an open booking ({openBooking}). Book it again once that visit is completed.");
 
-        appointment.Parts = parts.Select(p => new AppointmentPart { SparePart = p, UnitPrice = p.UnitPrice }).ToList();
-        return (appointment, null);
+        if (!Format.TryParseDay(model.Date, out var day))
+            ModelState.AddModelError(nameof(model.Date), "Enter a real date as dd/mm/yyyy.");
+        else if (DayError(day) is { } dayError)
+            ModelState.AddModelError(nameof(model.Date), dayError);
+        else if (!TimeSpan.TryParseExact(model.Slot, @"hh\:mm", null, out var time) || !Workshop.Slots.Contains(time))
+            ModelState.AddModelError(nameof(model.Slot), "Pick one of the listed time slots.");
+        else if (day.Add(time) <= DateTime.Now)
+            ModelState.AddModelError(nameof(model.Slot), "That time has already passed today. Pick a later slot.");
+        else if ((await BookedPerSlot(day)).GetValueOrDefault(time) >= Workshop.BaysPerSlot)
+            ModelState.AddModelError(nameof(model.Slot), "That slot has just filled up. Pick another time.");
+        else if (ModelState.IsValid)
+            return (day.Add(time), vehicle);
+
+        return null;
     }
 
-    // shortcut: simulated payment. The card is format-checked only, then discarded; nothing is charged.
-    // Replace with a real payment gateway before taking real money.
-    private void ValidateCard(CheckoutViewModel model)
+    private async Task<Appointment> NewAppointment(AppointmentType type, (DateTime When, Vehicle Vehicle) schedule, decimal baseCharge)
     {
-        if (!Regex.IsMatch(model.CardNumber?.Replace(" ", "") ?? "", @"^\d{13,19}$"))
-            ModelState.AddModelError(nameof(model.CardNumber), "Enter a valid card number (13 to 19 digits).");
+        // Unambiguous characters only (no 0/O or 1/I), so a code read out over the counter is typed right.
+        const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        string code;
+        do code = "TAC-" + RandomNumberGenerator.GetString(alphabet, 6);
+        while (await db.Appointments.AnyAsync(a => a.ReferenceCode == code));
 
-        var validExpiry = DateTime.TryParseExact(model.CardExpiry, "MM/yy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var expiry)
-            && expiry.AddMonths(1) > DateTime.Today; // a card is valid until the end of its expiry month
-        if (!validExpiry)
-            ModelState.AddModelError(nameof(model.CardExpiry), "Enter an expiry date in the future, as MM/YY.");
+        return new Appointment
+        {
+            ReferenceCode = code, Type = type, CustomerId = schedule.Vehicle.CustomerId, Vehicle = schedule.Vehicle,
+            ScheduledAt = schedule.When, Status = AppointmentStatus.Booked, BaseCharge = baseCharge,
+        };
+    }
 
-        if (!Regex.IsMatch(model.CardCvv ?? "", @"^\d{3,4}$"))
-            ModelState.AddModelError(nameof(model.CardCvv), "Enter the 3 or 4 digit security code.");
+    private async Task<IActionResult> Confirm(Appointment appointment, Customer customer)
+    {
+        appointment.Logs.Add(new AppointmentLog { ActorName = customer.FullName, Message = $"Booked online for {appointment.ScheduledAt.Stamp()}" });
+        db.Appointments.Add(appointment);
+        await db.SaveChangesAsync();
+
+        await hub.NewBooking(appointment);
+        TempData["Success"] = "Booking confirmed. Show the QR E-Pass at the service desk when you arrive.";
+        return RedirectToAction("Details", "Appointments", new { id = appointment.AppointmentId });
+    }
+
+    private Task<bool> HasVehicle()
+    {
+        var id = User.Id();
+        return db.Vehicles.AnyAsync(v => v.CustomerId == id && !v.IsArchived);
+    }
+
+    private IActionResult ToGarage(string action)
+    {
+        TempData["Info"] = "Add your car first. Every booking is made for a car in your garage.";
+        return RedirectToAction("Vehicle", "Garage", new { returnUrl = Url.Action(action) });
+    }
+
+    // The car, date and slot choices that the service and repair forms share.
+    private async Task PrepareScheduleForm(ScheduleViewModel model)
+    {
+        var id = User.Id();
+        var vehicles = await db.Vehicles.Include(v => v.CarModel).Where(v => v.CustomerId == id && !v.IsArchived).OrderBy(v => v.PlateNumber).ToListAsync();
+        model.VehicleId ??= vehicles.Count == 1 ? vehicles[0].VehicleId : null;
+        ViewBag.Vehicles = new SelectList(vehicles.Select(v => new { v.VehicleId, v.Label }), "VehicleId", "Label", model.VehicleId);
+        ViewBag.MinDate = DateTime.Today.Day();
+        ViewBag.MaxDate = DateTime.Today.AddDays(Workshop.BookingWindowDays).Day();
+    }
+
+    private async Task<IActionResult> ServiceForm(ServiceBookingViewModel model)
+    {
+        await PrepareScheduleForm(model);
+        ViewBag.Packages = await db.ServicePackages.OrderBy(p => p.ServicePackageId).ToListAsync();
+        ViewBag.Points = (await db.Customers.FindAsync(User.Id()))!.LoyaltyPoints;
+        return View("Service", model);
+    }
+
+    private async Task<IActionResult> RepairForm(RepairBookingViewModel model)
+    {
+        await PrepareScheduleForm(model);
+        return View("Repair", model);
     }
 }

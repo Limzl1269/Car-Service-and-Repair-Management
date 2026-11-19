@@ -1,95 +1,71 @@
-@model List<DeviceModel>
+@model List<Part>
 @{
     ViewData["Title"] = "Inventory";
+    var query = Context.Request.Query;
+    var lowOnly = query["low"] == "true";
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 reveal">
-    <h1 class="h2 mb-0">Inventory</h1>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-primary" asp-action="Device">Add device model</a>
-        <a class="btn btn-primary" asp-action="Part">Add part</a>
-    </div>
+<div class="toolbar">
+    <h1>Inventory</h1>
+    <a class="btn btn-primary" asp-action="Part">@Html.Icon("plus") Add a part</a>
 </div>
 
-@if (Model.Count == 0)
-{
-    <div class="glass reveal p-4">
-        <p class="text-body-secondary mb-0">No device models yet. Add one, then add its parts.</p>
-    </div>
-}
+<form method="get" class="filters mb-3" role="search">
+    <input name="q" value="@query["q"]" class="form-control" placeholder="Part name or SKU" aria-label="Search parts" />
+    <select name="category" class="form-select" aria-label="Category">
+        <option value="">Every category</option>
+        @foreach (var c in Workshop.PartCategories)
+        {
+            <option value="@c" selected="@(query["category"] == c)">@c</option>
+        }
+    </select>
+    <label class="choice flex-row align-items-center gap-2 py-2"><input type="checkbox" name="low" value="true" checked="@lowOnly" class="position-static opacity-100 form-check-input m-0" /> Low stock only</label>
+    <button type="submit" class="btn btn-quiet">@Html.Icon("search") Filter</button>
+</form>
 
-@foreach (var brand in Model.GroupBy(d => d.Brand))
-{
-    <h2 class="h4 mt-4 mb-3">@brand.Key</h2>
-
-    foreach (var device in brand)
+<div class="glass">
+    @if (Model.Count == 0)
     {
-        <section class="glass p-4 mb-3">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                <h3 class="h5 mb-0">@device.ModelName</h3>
-                <div class="d-flex flex-wrap gap-2">
-                    <a class="btn btn-outline-primary btn-sm" asp-action="Part" asp-route-deviceModelId="@device.DeviceModelId" aria-label="Add part to @device.DisplayName">Add part</a>
-                    <a class="btn btn-outline-primary btn-sm" asp-action="Device" asp-route-id="@device.DeviceModelId" aria-label="Edit @device.DisplayName">Edit</a>
-                    <form asp-action="DeleteDevice" asp-route-id="@device.DeviceModelId" method="post"
-                          data-confirm="Delete @device.DisplayName and all of its parts? This cannot be undone.">
-                        <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Delete @device.DisplayName">Delete</button>
-                    </form>
-                </div>
-            </div>
-
-            @if (device.SpareParts.Count == 0)
-            {
-                <p class="text-body-secondary mb-0">No parts yet for this device.</p>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table inventory-table align-middle mb-0">
-                        <thead>
-                            <tr><th>Part</th><th class="text-end">Unit price</th><th>Stock</th><th>Add stock</th><th></th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var part in device.SpareParts.OrderBy(p => p.PartName))
-                            {
-                                <tr>
-                                    <td>@part.PartName</td>
-                                    <td class="text-end text-nowrap">RM @part.UnitPrice.ToString("N2")</td>
-                                    <td>
-                                        @if (part.StockQuantity == 0)
-                                        {
-                                            <span class="status status-Out">Out of stock</span>
-                                        }
-                                        else if (part.StockQuantity <= SparePart.LowStockThreshold)
-                                        {
-                                            <span class="status status-Pending">@part.StockQuantity left</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="status status-Done">@part.StockQuantity in stock</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        <form asp-action="Restock" asp-route-id="@part.SparePartId" method="post" class="restock-form">
-                                            <input type="number" name="quantity" value="1" min="1" max="10000" step="1" required
-                                                   class="form-control form-control-sm" aria-label="Units to add to @part.PartName" />
-                                            <button type="submit" class="btn btn-primary btn-sm" aria-label="Add stock to @part.PartName">Add</button>
-                                        </form>
-                                    </td>
-                                    <td>
-                                        <div class="d-flex justify-content-end gap-2">
-                                            <a class="btn btn-outline-primary btn-sm" asp-action="Part" asp-route-id="@part.SparePartId" aria-label="Edit @part.PartName">Edit</a>
-                                            <form asp-action="DeletePart" asp-route-id="@part.SparePartId" method="post"
-                                                  data-confirm="Delete @part.PartName for @device.DisplayName? This cannot be undone.">
-                                                <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Delete @part.PartName">Delete</button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-        </section>
+        <p class="empty mb-0">No parts match.</p>
     }
-}
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th>Part</th><th>SKU</th><th>Category</th><th class="num">In stock</th><th class="num">Threshold</th><th class="num">Unit price</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var p in Model)
+                    {
+                        <tr>
+                            <td>@p.Name</td>
+                            <td><span class="ref">@p.Sku</span></td>
+                            <td>@p.Category</td>
+                            <td class="num">
+                                @if (p.QuantityInStock == 0)
+                                {
+                                    <span class="chip chip-Out">Out of stock</span>
+                                }
+                                else if (p.IsLow)
+                                {
+                                    <span class="chip chip-Low">@p.QuantityInStock</span>
+                                }
+                                else
+                                {
+                                    @p.QuantityInStock
+                                }
+                            </td>
+                            <td class="num">@p.LowStockThreshold</td>
+                            <td class="num">@p.UnitPrice.Rm()</td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-quiet btn-sm" asp-action="Part" asp-route-id="@p.PartId" aria-label="Edit @p.Name">@Html.Icon("pencil")</a>
+                                <form asp-action="Delete" asp-route-id="@p.PartId" method="post" class="d-inline" data-confirm="Delete @p.Name (@p.Sku) from inventory?">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Delete @p.Name">@Html.Icon("trash")</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

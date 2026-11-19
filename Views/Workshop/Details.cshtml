@@ -1,0 +1,189 @@
+@model Appointment
+@{
+    ViewData["Title"] = Model.ReferenceCode;
+    var parts = (List<Part>)ViewBag.Parts;
+    var closed = Model.Status == AppointmentStatus.Completed;
+    var locked = closed || Model.InvoiceFinal;
+}
+
+<div class="toolbar">
+    <div>
+        <p class="eyebrow mb-1"><a asp-action="Index">Appointments</a> / <span class="ref">@Model.ReferenceCode</span></p>
+        <h1 class="d-flex flex-wrap align-items-center gap-3">@Model.Title <span class="chip chip-@Model.Status">@Model.Status.Label()</span></h1>
+    </div>
+</div>
+
+<section class="glass panel-lg mb-4">
+    <partial name="_Tracker" model="Model" />
+    @if (!closed)
+    {
+        <form asp-action="UpdateStatus" asp-route-id="@Model.AppointmentId" method="post" class="row g-2 align-items-end mt-4">
+            <div class="col-md-4">
+                <label for="status" class="form-label">Move to stage</label>
+                <select id="status" name="status" class="form-select">
+                    @foreach (var s in Enum.GetValues<AppointmentStatus>())
+                    {
+                        <option value="@s" selected="@(s == Model.Status)">@s.Label()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label for="note" class="form-label">Note for the customer (optional)</label>
+                <input id="note" name="note" class="form-control" maxlength="300" placeholder="For example: brake discs measured at 24.1 mm, within limits" />
+            </div>
+            <div class="col-md-2 d-grid"><button type="submit" class="btn btn-primary">Update</button></div>
+            <p class="form-text mb-0">The customer's tracker moves as soon as you update. Completing the job awards their loyalty points and closes it.</p>
+        </form>
+    }
+</section>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <section class="glass panel mb-4">
+            <h2 class="h5 mb-3">Customer and car</h2>
+            <dl class="row mb-0">
+                <dt class="col-sm-4 text-muted fw-normal">Customer</dt><dd class="col-sm-8">@Model.Customer.FullName<span class="d-block text-muted">@Model.Customer.PhoneNumber, @Model.Customer.Email</span></dd>
+                <dt class="col-sm-4 text-muted fw-normal">Car</dt><dd class="col-sm-8">@Model.Vehicle.CarModel.DisplayName, <span class="ref">@Model.Vehicle.PlateNumber</span> (@Model.Vehicle.Year, @Model.Vehicle.Color)</dd>
+                <dt class="col-sm-4 text-muted fw-normal">Appointment</dt><dd class="col-sm-8">@Model.ScheduledAt.Stamp()</dd>
+                @if (Model.IsRepair)
+                {
+                    <dt class="col-sm-4 text-muted fw-normal">Reported fault</dt><dd class="col-sm-8 mb-0">@(Model.IssueCategory ?? "Area not given"): @Model.IssueDescription</dd>
+                }
+                else
+                {
+                    <dt class="col-sm-4 text-muted fw-normal">Package covers</dt>
+                    <dd class="col-sm-8 mb-0"><ul class="mb-0 ps-3">@foreach (var item in Model.ServicePackage!.IncludedItems) { <li>@item</li> }</ul></dd>
+                }
+            </dl>
+        </section>
+
+        <section class="glass panel mb-4">
+            <div class="d-flex justify-content-between align-items-baseline mb-2">
+                <h2 class="h5 mb-0">Parts used</h2>
+                <span class="text-muted small">@(Model.IsRepair ? "Billed on the final invoice" : "Covered by the package price")</span>
+            </div>
+            @if (Model.Parts.Count == 0)
+            {
+                <p class="text-muted">No parts logged yet.</p>
+            }
+            else
+            {
+                <ul class="rows mb-3">
+                    @foreach (var line in Model.Parts)
+                    {
+                        <li>
+                            <span>@line.Quantity x @line.Part.Name<span class="d-block meta">@line.Part.Sku, @line.UnitPrice.Rm() each</span></span>
+                            <span class="d-flex align-items-center gap-3">
+                                <span>@((line.UnitPrice * line.Quantity).Rm())</span>
+                                @if (!locked)
+                                {
+                                    <form asp-action="RemovePart" asp-route-id="@Model.AppointmentId" asp-route-partId="@line.PartId" method="post"
+                                          data-confirm="Return @line.Quantity x @line.Part.Name to stock and take it off this job?">
+                                        <button type="submit" class="btn btn-quiet btn-sm" aria-label="Return @line.Part.Name to stock">@Html.Icon("trash")</button>
+                                    </form>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (!locked)
+            {
+                <form asp-action="AddPart" asp-route-id="@Model.AppointmentId" method="post" class="row g-2 align-items-end">
+                    <div class="col-sm-8">
+                        <label for="partId" class="form-label">Log a part from inventory</label>
+                        <select id="partId" name="partId" class="form-select" required>
+                            <option value="">Choose a part</option>
+                            @foreach (var group in parts.GroupBy(p => p.Category))
+                            {
+                                <optgroup label="@group.Key">
+                                    @foreach (var p in group)
+                                    {
+                                        <option value="@p.PartId" disabled="@(p.QuantityInStock == 0)">@p.Name (@p.QuantityInStock in stock, @p.UnitPrice.Rm())</option>
+                                    }
+                                </optgroup>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6 col-sm-2">
+                        <label for="quantity" class="form-label">Qty</label>
+                        <input id="quantity" name="quantity" type="number" class="form-control" value="1" min="1" max="50" required />
+                    </div>
+                    <div class="col-6 col-sm-2 d-grid"><button type="submit" class="btn btn-quiet">@Html.Icon("plus") Log</button></div>
+                    <p class="form-text mb-0">Stock is deducted straight away. Parts at or below their threshold trigger a warning for all staff.</p>
+                </form>
+            }
+        </section>
+
+        <section class="glass panel">
+            <h2 class="h5 mb-3">@(Model.IsRepair ? "Final invoice" : "Mechanic notes")</h2>
+            @if (locked)
+            {
+                @if (Model.IsRepair)
+                {
+                    <p class="mb-2">Generated @Model.InvoiceFinalizedAt?.Stamp(). Labour @((Model.LaborCost ?? 0).Rm()).</p>
+                }
+                <p class="text-muted-2 mb-0">@(Model.MechanicNotes ?? "No notes.")</p>
+            }
+            else
+            {
+                <form asp-action="SaveInvoice" asp-route-id="@Model.AppointmentId" method="post">
+                    @if (Model.IsRepair)
+                    {
+                        <div class="mb-3 col-sm-5">
+                            <label for="LaborCost" class="form-label">Labour cost (RM)</label>
+                            <input id="LaborCost" name="LaborCost" type="number" min="0" max="100000" step="0.01" class="form-control" value="@Model.LaborCost?.ToString("0.00")" />
+                        </div>
+                    }
+                    <div class="mb-3">
+                        <label for="MechanicNotes" class="form-label">Mechanic notes (shown to the customer)</label>
+                        <textarea id="MechanicNotes" name="MechanicNotes" class="form-control" rows="3" maxlength="1000">@Model.MechanicNotes</textarea>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-quiet">Save draft</button>
+                        @if (Model.IsRepair)
+                        {
+                            <button type="submit" name="finalize" value="true" class="btn btn-primary">Generate final invoice</button>
+                        }
+                    </div>
+                    @if (Model.IsRepair)
+                    {
+                        <p class="form-text mt-2 mb-0">Generating the invoice locks parts and labour and shows the customer what is left to pay.</p>
+                    }
+                </form>
+            }
+        </section>
+    </div>
+
+    <div class="col-lg-5">
+        <section class="glass panel mb-4">
+            <h2 class="h5 mb-3">Bill</h2>
+            <partial name="_Charges" model="Model" />
+            @foreach (var p in Model.Payments.Where(p => p.Status == PaymentStatus.Pending))
+            {
+                <form asp-action="MarkPaid" asp-route-id="@Model.AppointmentId" asp-route-paymentId="@p.PaymentId" method="post" class="mt-3"
+                      data-confirm="Mark @p.Amount.Rm() (@p.Purpose.Label().ToLowerInvariant()) as paid at the counter?">
+                    <button type="submit" class="btn btn-primary w-100">@Html.Icon("check") Mark @p.Amount.Rm() paid</button>
+                </form>
+            }
+        </section>
+
+        <section class="glass panel mb-4">
+            <h2 class="h5 mb-3">E-Pass</h2>
+            <div class="d-flex align-items-center gap-3">
+                <div class="epass epass-mini p-2" style="--qr: 96px"><div class="qr"><img src="@PdfService.QrDataUri(Model.ReferenceCode)" alt="QR code for @Model.ReferenceCode" /></div></div>
+                <div><div class="code mono fs-5">@Model.ReferenceCode</div><span class="text-muted small">Booked @Model.CreatedAt.Stamp()</span></div>
+            </div>
+        </section>
+
+        <section class="glass panel">
+            <h2 class="h5 mb-2">Activity</h2>
+            <ul class="rows">
+                @foreach (var log in Model.Logs.OrderByDescending(l => l.CreatedAt))
+                {
+                    <li class="d-block">@log.Message<span class="d-block meta">@log.ActorName, @log.CreatedAt.Stamp()</span></li>
+                }
+            </ul>
+        </section>
+    </div>
+</div>

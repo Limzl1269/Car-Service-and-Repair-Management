@@ -1,0 +1,35 @@
+@model Appointment
+@* The bill, the same on the customer and staff pages. *@
+@{
+    var discount = Model.Payments.Sum(p => p.Discount);
+    var paid = Model.Payments.Where(p => p.Status == PaymentStatus.Paid).Sum(p => p.Amount);
+}
+<ul class="money">
+    <li><span>@(Model.IsRepair ? "Diagnostic fee" : Model.ServicePackage!.Name)</span><span>@Model.BaseCharge.Rm()</span></li>
+    @foreach (var line in Model.Parts)
+    {
+        <li class="text-muted-2">
+            <span>@line.Quantity x @line.Part.Name</span>
+            <span>@(!Model.IsRepair ? "Included" : Model.InvoiceFinal ? (line.UnitPrice * line.Quantity).Rm() : (line.UnitPrice * line.Quantity).Rm() + " (draft)")</span>
+        </li>
+    }
+    @if (Model.IsRepair && Model.InvoiceFinal)
+    {
+        <li><span>Labour</span><span>@((Model.LaborCost ?? 0).Rm())</span></li>
+    }
+    <li class="total"><span>Total</span><span>@Model.TotalCharge.Rm()</span></li>
+    @if (discount > 0)
+    {
+        <li class="text-muted-2"><span>Loyalty points used (@Model.Payments.Sum(p => p.PointsRedeemed))</span><span>-@discount.Rm()</span></li>
+    }
+    <li class="text-muted-2"><span>Paid</span><span>@paid.Rm()</span></li>
+    @if (Model.AwaitingCounter > 0)
+    {
+        <li><span>To pay at the counter</span><span>@Model.AwaitingCounter.Rm()</span></li>
+    }
+    <li class="total"><span>Balance due</span><span>@Model.BalanceDue.Rm()</span></li>
+</ul>
+@if (Model.IsRepair && !Model.InvoiceFinal)
+{
+    <p class="notice mt-3 mb-0">Parts and labour are added after the inspection. The total above covers the diagnostic fee only.</p>
+}

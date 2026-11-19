@@ -1,0 +1,11 @@
+@model ScheduleViewModel
+@* Step 1 of both booking forms: a car from the garage. *@
+<section class="glass panel form-section">
+    <h2><span class="step-dot">1</span> Your car</h2>
+    <label asp-for="VehicleId" class="form-label"></label>
+    <select asp-for="VehicleId" asp-items="ViewBag.Vehicles" class="form-select">
+        <option value="">Choose a car from your garage</option>
+    </select>
+    <span asp-validation-for="VehicleId"></span>
+    <p class="form-text mb-0">Not listed? <a asp-controller="Garage" asp-action="Vehicle" asp-route-returnUrl="@Context.Request.Path">Add another car</a></p>
+</section>

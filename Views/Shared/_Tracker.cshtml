@@ -1,0 +1,17 @@
+@model Appointment
+@* Live vehicle status tracker. live.js finds it by data-tracker and moves it when the staff change the stage. *@
+@{
+    var current = (int)Model.Status;
+    var finished = Model.Status == AppointmentStatus.Completed;
+}
+<ol class="tracker" data-tracker="@Model.AppointmentId" aria-label="Progress of @Model.ReferenceCode">
+    @foreach (var stage in Enum.GetValues<AppointmentStatus>())
+    {
+        var i = (int)stage;
+        var state = i < current || finished ? "done" : i == current ? "current" : "";
+        <li class="@state" data-stage="@i" aria-current="@(state == "current" ? "step" : null)">
+            <span class="dot">@Html.Icon("check")</span>
+            <span>@stage.Label()</span>
+        </li>
+    }
+</ol>

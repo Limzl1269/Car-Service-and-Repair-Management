@@ -3,26 +3,31 @@
     ViewData["Title"] = "Log in";
 }
 
-<div class="narrow glass reveal p-4 p-md-5 mx-auto">
-    <h1 class="h3 mb-1">Welcome back</h1>
-    <p class="text-body-secondary">Log in to book a repair.</p>
+<div class="row justify-content-center py-4">
+    <div class="col-md-8 col-lg-5">
+        <div class="glass panel-lg">
+            <h1 class="h2 mb-1">Log in</h1>
+            <p class="text-muted-2 mb-4">Track your car, book a visit and download your receipts.</p>
 
-    <form asp-action="Login" asp-route-returnUrl="@Context.Request.Query["ReturnUrl"]" method="post">
-        <div asp-validation-summary="ModelOnly" class="alert glass alert-err" role="alert"></div>
-        <div class="mb-3">
-            <label asp-for="Email" class="form-label"></label>
-            <input asp-for="Email" class="form-control" autocomplete="email" />
-            <span asp-validation-for="Email"></span>
-        </div> 
-        <div class="mb-4">
-            <label asp-for="Password" class="form-label"></label>
-            <input asp-for="Password" class="form-control" autocomplete="current-password" />
-            <span asp-validation-for="Password"></span>
+            <form asp-action="Login" asp-route-returnUrl="@Context.Request.Query["ReturnUrl"]" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-err" role="alert"></div>
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="email" />
+                    <span asp-validation-for="Email"></span>
+                </div>
+                <div class="mb-4">
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                    <span asp-validation-for="Password"></span>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Log in</button>
+            </form>
+
+            <p class="mt-4 mb-1 text-center">New here? <a asp-action="Register">Create an account</a></p>
+            <p class="mb-0 text-center text-muted">Workshop staff use the <a asp-controller="Staff" asp-action="Login">staff portal</a></p>
         </div>
-        <button type="submit" class="btn btn-primary w-100">Log in</button>
-    </form>
-
-    <p class="mt-4 mb-0 text-center">New here? <a asp-action="Register">Create an account</a></p>
+    </div>
 </div>
 
 @section Scripts {

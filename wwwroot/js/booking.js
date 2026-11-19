@@ -1,86 +1,133 @@
-// Step 1 of booking: loads components over AJAX, greys out sold-out ones and keeps the summary in sync.
-const device = document.getElementById('DeviceModelId');
-const grid = document.getElementById('parts');
-const notice = document.getElementById('diagnostic-notice');
-const diagnostic = document.getElementById('service-diagnostic');
-const date = document.getElementById('Date');
-const hour = document.getElementById('Hour');
-const preselected = new Set(JSON.parse(grid.dataset.selected)); // restores ticks after a validation error
-const money = amount => 'RM ' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Booking forms: a dd/mm/yyyy date picker that only offers days the workshop can take,
+// free slots loaded over AJAX for the chosen day, and (service form) a live price summary.
+const form = document.getElementById('booking');
+const dateInput = document.getElementById('Date');
+const calendar = document.getElementById('calendar');
+const opener = document.getElementById('open-calendar');
+const slots = document.getElementById('slots');
 
-function message(text) {
-    const p = document.createElement('p');
-    p.className = 'text-body-secondary mb-0';
-    p.textContent = text;
-    grid.replaceChildren(p);
+const pad = n => String(n).padStart(2, '0');
+const format = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+const parse = text => {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((text || '').trim());
+    if (!m) return null;
+    const d = new Date(+m[3], +m[2] - 1, +m[1]);
+    return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? d : null; // rejects 31/02/2027
+};
+const minDay = parse(form.dataset.min);
+const maxDay = parse(form.dataset.max);
+const bookable = d => d >= minDay && d <= maxDay && d.getDay() !== 0; // Sundays closed
+
+// ---- Calendar popover ----
+let shown = new Date(minDay.getFullYear(), minDay.getMonth(), 1);
+
+function drawCalendar() {
+    const selected = parse(dateInput.value);
+    const first = new Date(shown.getFullYear(), shown.getMonth(), 1);
+    const offset = (first.getDay() + 6) % 7; // weeks start on Monday
+    const daysInMonth = new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate();
+    const title = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+    let html = `<header><button type="button" data-step="-1" aria-label="Previous month"><svg class="i"><use href="#i-left"/></svg></button>
+        <span>${title}</span><button type="button" data-step="1" aria-label="Next month"><svg class="i"><use href="#i-right"/></svg></button></header>
+        <div class="days">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(d => `<span class="dow">${d}</span>`).join('')}`;
+    html += '<span></span>'.repeat(offset);
+    for (let day = 1; day <= daysInMonth; day++) {
+        const d = new Date(shown.getFullYear(), shown.getMonth(), day);
+        const classes = [d.getTime() === minDay.getTime() ? 'is-today' : '', selected && d.getTime() === selected.getTime() ? 'is-selected' : ''].join(' ');
+        html += `<button type="button" class="day ${classes}" data-date="${format(d)}" ${bookable(d) ? '' : 'disabled'} aria-label="${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}">${day}</button>`;
+    }
+    calendar.innerHTML = html + '</div>';
+    calendar.querySelector('[data-step="-1"]').disabled = first <= new Date(minDay.getFullYear(), minDay.getMonth(), 1);
+    calendar.querySelector('[data-step="1"]').disabled = new Date(shown.getFullYear(), shown.getMonth() + 1, 1) > maxDay;
 }
 
-async function loadParts() {
-    if (!device.value) {
-        message('Select a device model to see its components.');
-        return updateSummary();
+function toggleCalendar(open) {
+    calendar.hidden = !open;
+    opener.setAttribute('aria-expanded', String(open));
+    if (open) {
+        const selected = parse(dateInput.value);
+        if (selected && bookable(selected)) shown = new Date(selected.getFullYear(), selected.getMonth(), 1);
+        drawCalendar();
+        (calendar.querySelector('.day.is-selected') || calendar.querySelector('.day:not(:disabled)'))?.focus();
     }
+}
+
+opener.addEventListener('click', () => toggleCalendar(calendar.hidden));
+calendar.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button || button.disabled) return;
+    if (button.dataset.step) {
+        shown = new Date(shown.getFullYear(), shown.getMonth() + +button.dataset.step, 1);
+        drawCalendar();
+    } else {
+        dateInput.value = button.dataset.date;
+        toggleCalendar(false);
+        opener.focus();
+        loadSlots();
+    }
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !calendar.hidden) { toggleCalendar(false); opener.focus(); } });
+document.addEventListener('click', event => { if (!calendar.hidden && !event.target.closest('.datepicker')) toggleCalendar(false); });
+
+// ---- Free slots for the chosen day ----
+function slotMessage(text) {
+    const p = Object.assign(document.createElement('p'), { className: 'text-muted mb-0', textContent: text });
+    p.style.gridColumn = '1 / -1';
+    slots.replaceChildren(p);
+}
+
+async function loadSlots() {
+    const day = parse(dateInput.value);
+    if (!day) return slotMessage(dateInput.value ? 'Enter the date as dd/mm/yyyy.' : 'Pick a date to see the free slots.');
+    if (!bookable(day)) return slotMessage(day.getDay() === 0 ? 'We are closed on Sundays. Pick another day.' : `Pick a date from ${form.dataset.min} to ${form.dataset.max}.`);
+
+    slotMessage('Checking the bays...');
     try {
-        const response = await fetch(`${grid.dataset.url}?deviceModelId=${device.value}`);
-        if (!response.ok) throw new Error(response.status);
-        const cards = (await response.json()).map(part => {
-            const card = document.getElementById('part-template').content.firstElementChild.cloneNode(true);
-            const box = card.querySelector('input');
-            const soldOut = part.stock <= 0;
-            box.value = part.id;
-            box.dataset.name = part.name;
-            box.dataset.price = part.price;
-            box.disabled = soldOut; // out of stock: greyed out and cannot be selected
-            box.checked = !soldOut && preselected.has(part.id);
-            card.classList.toggle('is-out', soldOut);
-            card.querySelector('.part-name').textContent = part.name;
-            card.querySelector('.part-price').textContent = money(part.price);
-            card.querySelector('.part-stock').textContent = soldOut ? 'Out of stock'
-                : part.stock <= +grid.dataset.lowStock ? `Only ${part.stock} left` : 'In stock';
-            return card;
-        });
-        grid.replaceChildren(...cards);
+        const response = await fetch(`${form.dataset.slotsUrl}?date=${encodeURIComponent(dateInput.value)}`);
+        if (!response.ok) return slotMessage(await response.text());
+        const wanted = slots.dataset.selected;
+        slots.replaceChildren(...(await response.json()).map(slot => {
+            const label = document.createElement('label');
+            label.className = 'choice';
+            const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'Slot', value: slot.value });
+            input.disabled = slot.past || slot.free === 0;
+            input.checked = !input.disabled && slot.value === wanted;
+            const note = slot.past ? 'Passed' : slot.free === 0 ? 'Full' : `${slot.free} bay${slot.free === 1 ? '' : 's'} free`;
+            label.append(input,
+                Object.assign(document.createElement('span'), { className: 'fw-semibold', textContent: slot.label }),
+                Object.assign(document.createElement('span'), { className: 'text-muted small', textContent: note }));
+            return label;
+        }));
+        if (!slots.querySelector('input:not(:disabled)')) slotMessage('Every slot on this day is taken. Try another date.');
     } catch {
-        message('Could not load components. Check your connection and choose the device again.');
+        slotMessage('Could not load the slots. Check your connection and pick the date again.');
     }
-    updateSummary();
 }
 
-function updateSummary() {
-    grid.hidden = diagnostic.checked;
-    notice.hidden = !diagnostic.checked;
+slots.addEventListener('change', event => { slots.dataset.selected = event.target.value; });
+dateInput.addEventListener('change', loadSlots);
+dateInput.addEventListener('input', () => { if (parse(dateInput.value)) loadSlots(); });
+if (dateInput.value) loadSlots();
 
-    const lines = diagnostic.checked
-        ? [['In-store diagnostic', 'Charged in store']]
-        : [...grid.querySelectorAll('input:checked')].map(box => [`${box.dataset.name} replacement`, money(+box.dataset.price)]);
-    const total = diagnostic.checked ? 0
-        : [...grid.querySelectorAll('input:checked')].reduce((sum, box) => sum + +box.dataset.price, 0);
+// ---- Service form: price summary and which point amounts fit the chosen package ----
+const summary = document.getElementById('summary');
+if (summary) {
+    const points = document.getElementById('PointsToRedeem');
+    const money = n => 'RM ' + n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const perBlock = +summary.dataset.pointsValue / +summary.dataset.pointsBlock;
 
-    const items = document.getElementById('summary-items');
-    items.replaceChildren(...lines.map(([label, value]) => {
-        const li = document.createElement('li');
-        li.append(Object.assign(document.createElement('span'), { textContent: label }),
-                  Object.assign(document.createElement('span'), { textContent: value }));
-        return li;
-    }));
-    if (!lines.length) items.append(Object.assign(document.createElement('li'), { className: 'text-body-secondary', textContent: 'No components selected yet.' }));
-    document.getElementById('summary-total').textContent = money(total);
-}
-
-// Today's slots that have already started cannot be picked.
-function updateHours() {
-    const now = new Date();
-    const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    for (const option of hour.options) {
-        option.disabled = date.value === today && option.value !== '' && +option.value <= now.getHours();
+    function update() {
+        const chosen = form.querySelector('input[name="ServicePackageId"]:checked');
+        const price = chosen ? +chosen.dataset.price : 0;
+        for (const option of points.options) option.disabled = +option.value * perBlock > price && +option.value > 0;
+        if (points.selectedOptions[0]?.disabled) points.value = '0';
+        const discount = +points.value * perBlock;
+        document.getElementById('sum-name').textContent = chosen ? chosen.dataset.name : 'No package chosen';
+        document.getElementById('sum-price').textContent = money(price);
+        document.getElementById('sum-discount').textContent = '-' + money(discount);
+        document.getElementById('sum-total').textContent = money(price - discount);
     }
-    if (hour.selectedOptions[0]?.disabled) hour.value = '';
+    form.addEventListener('change', update);
+    update();
 }
-
-device.addEventListener('change', () => { preselected.clear(); loadParts(); });
-grid.addEventListener('change', updateSummary);
-document.querySelectorAll('input[name="IsDiagnosticOnly"]').forEach(radio => radio.addEventListener('change', updateSummary));
-date.addEventListener('change', updateHours);
-
-loadParts();
-updateHours();

@@ -1,0 +1,58 @@
+@model RepairBookingViewModel
+@{
+    ViewData["Title"] = "Report a fault";
+}
+
+<div class="toolbar">
+    <div>
+        <h1>Report a fault</h1>
+        <p class="text-muted-2 mb-0">We inspect the car first. The @Workshop.DiagnosticFee.Rm() diagnostic fee holds your slot; parts and labour are billed after the inspection.</p>
+    </div>
+</div>
+
+<form asp-action="Repair" method="post" id="booking" class="row g-4" data-slots-url="@Url.Action("Slots")" data-min="@ViewBag.MinDate" data-max="@ViewBag.MaxDate">
+    <div class="col-lg-8">
+        <div asp-validation-summary="ModelOnly" class="alert alert-err" role="alert"></div>
+        <partial name="_PickVehicle" model="Model" />
+
+        <section class="glass panel form-section">
+            <h2><span class="step-dot">2</span> What is wrong</h2>
+            <div class="mb-3">
+                <label asp-for="IssueCategory" class="form-label">Area of the car (optional)</label>
+                <select asp-for="IssueCategory" asp-items="@(new SelectList(Workshop.IssueCategories))" class="form-select">
+                    <option value="">Not sure</option>
+                </select>
+                <span asp-validation-for="IssueCategory"></span>
+            </div>
+            <label asp-for="IssueDescription" class="form-label"></label>
+            <textarea asp-for="IssueDescription" class="form-control" rows="5" maxlength="1000"
+                      placeholder="For example: grinding from the front left wheel when braking, started last week, worse when the car is cold"></textarea>
+            <div class="form-text">What happens, when it happens, and any warning lights on the dashboard</div>
+            <span asp-validation-for="IssueDescription"></span>
+        </section>
+
+        <partial name="_PickSlot" model="Model" />
+
+        <section class="glass panel form-section">
+            <h2><span class="step-dot">4</span> Diagnostic fee</h2>
+            <partial name="_PaymentMethods" model="Model" />
+        </section>
+    </div>
+
+    <div class="col-lg-4">
+        <aside class="glass panel position-sticky" style="top: 96px">
+            <h2 class="h5 mb-3">Summary</h2>
+            <ul class="money mb-4">
+                <li><span class="text-muted-2">Diagnostic fee</span><span>@Workshop.DiagnosticFee.Rm()</span></li>
+                <li class="total"><span>To pay now</span><span>@Workshop.DiagnosticFee.Rm()</span></li>
+            </ul>
+            <button type="submit" class="btn btn-primary w-100">Confirm and pay @Html.Arrow()</button>
+            <p class="form-text mt-3 mb-0">After the inspection you will see every part and the labour on your dashboard before you pay the balance. Loyalty points can be used then.</p>
+        </aside>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/booking.js" asp-append-version="true"></script>
+}
