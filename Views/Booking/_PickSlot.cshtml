@@ -1,7 +1,7 @@
-@model ScheduleViewModel
-@* Step 3 of both booking forms: a date (dd/mm/yyyy, only days we can take) and a slot with a free bay. booking.js drives it. *@
-<section class="glass panel form-section">
-    <h2><span class="step-dot">3</span> Date and time</h2>
+@model SlotViewModel
+@* The date and time step of both booking forms and the move-booking page: a date (dd/mm/yyyy, only days we can take) and a slot with a free bay. booking.js drives it. *@
+<section class="surface panel form-section">
+    <h2><span class="step-dot">@(ViewData["SlotStep"] ?? 3)</span> Date and time</h2>
     <div class="row g-3">
         <div class="col-md-5">
             <label asp-for="Date" class="form-label">Date (dd/mm/yyyy)</label>
@@ -10,7 +10,7 @@
                     <input asp-for="Date" class="form-control" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off" maxlength="10" />
                     <button type="button" class="btn btn-quiet" id="open-calendar" aria-label="Open calendar" aria-expanded="false" aria-controls="calendar">@Html.Icon("calendar")</button>
                 </div>
-                <div id="calendar" class="calendar glass glass-strong" role="dialog" aria-label="Choose a date" hidden></div>
+                <div id="calendar" class="calendar surface" role="dialog" aria-label="Choose a date" hidden></div>
             </div>
             <span asp-validation-for="Date"></span>
             <p class="form-text mb-0">From @ViewBag.MinDate to @ViewBag.MaxDate. Closed on Sundays.</p>

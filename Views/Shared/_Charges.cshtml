@@ -1,8 +1,9 @@
 @model Appointment
 @* The bill, the same on the customer and staff pages. *@
 @{
-    var discount = Model.Payments.Sum(p => p.Discount);
+    var discount = Model.IsCancelled ? 0 : Model.Payments.Sum(p => p.Discount); // points on a cancelled booking were returned
     var paid = Model.Payments.Where(p => p.Status == PaymentStatus.Paid).Sum(p => p.Amount);
+    var refunded = Model.Payments.Where(p => p.Status == PaymentStatus.Refunded).Sum(p => p.Amount);
 }
 <ul class="money">
     <li><span>@(Model.IsRepair ? "Diagnostic fee" : Model.ServicePackage!.Name)</span><span>@Model.BaseCharge.Rm()</span></li>
@@ -17,17 +18,26 @@
     {
         <li><span>Labour</span><span>@((Model.LaborCost ?? 0).Rm())</span></li>
     }
+    @if (Model.IsCancelled)
+    {
+        <li class="text-muted-2"><span>Booking cancelled</span><span>-@Model.BaseCharge.Rm()</span></li>
+    }
     <li class="total"><span>Total</span><span>@Model.TotalCharge.Rm()</span></li>
     @if (discount > 0)
     {
         <li class="text-muted-2"><span>Loyalty points used (@Model.Payments.Sum(p => p.PointsRedeemed))</span><span>-@discount.Rm()</span></li>
     }
     <li class="text-muted-2"><span>Paid</span><span>@paid.Rm()</span></li>
+    @if (refunded > 0)
+    {
+        <li class="text-muted-2"><span>Refunded</span><span>@refunded.Rm()</span></li>
+    }
     @if (Model.AwaitingCounter > 0)
     {
         <li><span>To pay at the counter</span><span>@Model.AwaitingCounter.Rm()</span></li>
     }
-    <li class="total"><span>Balance due</span><span>@Model.BalanceDue.Rm()</span></li>
+    @* One bold figure for what is still owed, wherever it will be paid. *@
+    <li class="total"><span>Still to pay</span><span>@((Model.BalanceDue + Model.AwaitingCounter).Rm())</span></li>
 </ul>
 @if (Model.IsRepair && !Model.InvoiceFinal)
 {

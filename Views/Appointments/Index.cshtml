@@ -10,7 +10,7 @@
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-primary" asp-controller="Booking" asp-action="Service">Book a service</a>
-        <a class="btn btn-quiet" asp-controller="Booking" asp-action="Repair">Report a fault</a>
+        <a class="btn btn-quiet" asp-controller="Booking" asp-action="Repair">Book a repair</a>
     </div>
 </div>
 
@@ -19,14 +19,14 @@
         <h2 class="h4 mb-3">Current bookings</h2>
         @if (Model.Active.Count == 0)
         {
-            <div class="glass empty">
+            <div class="surface empty">
                 @Html.Icon("calendar")
                 <p class="mb-0">Nothing booked. When you book, your E-Pass and live progress appear here.</p>
             </div>
         }
         @foreach (var a in Model.Active)
         {
-            <article class="glass panel-lg mb-4">
+            <article class="surface panel-lg mb-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
                     <div>
                         <div class="eyebrow mb-1">@a.Vehicle.Label</div>
@@ -53,10 +53,10 @@
         }
 
         <h2 class="h4 mt-5 mb-3">Past visits</h2>
-        <div class="glass">
+        <div class="surface">
             @if (Model.History.Count == 0)
             {
-                <p class="empty mb-0">Completed visits and their receipts will be listed here.</p>
+                <p class="empty mb-0">Completed and cancelled bookings, with their receipts, will be listed here.</p>
             }
             else
             {
@@ -68,10 +68,10 @@
                             {
                                 <tr>
                                     <td><span class="ref">@a.ReferenceCode</span></td>
-                                    <td>@a.Title</td>
+                                    <td>@a.Title @if (a.IsCancelled) { <span class="chip chip-Cancelled ms-1">Cancelled</span> }</td>
                                     <td>@a.Vehicle.PlateNumber</td>
                                     <td>@a.ScheduledAt.Day()</td>
-                                    <td class="num">@a.Payments.Sum(p => p.Amount).Rm()</td>
+                                    <td class="num">@a.Payments.Where(p => p.Status == PaymentStatus.Paid).Sum(p => p.Amount).Rm()</td>
                                     <td class="text-end text-nowrap">
                                         <a asp-action="Details" asp-route-id="@a.AppointmentId">Details</a>
                                         <span class="text-muted mx-1">|</span>
@@ -88,7 +88,7 @@
 
     <div class="col-lg-4">
         <partial name="_Loyalty" model="(Model.Customer.LoyaltyPoints, Model.Loyalty.AsEnumerable())" />
-        <section class="glass panel mt-4">
+        <section class="surface panel mt-4">
             <h2 class="h5">Your garage</h2>
             <p class="text-muted-2">Keep your cars up to date so the right parts are ready.</p>
             <a class="btn btn-quiet btn-sm" asp-controller="Garage" asp-action="Index">@Html.Icon("car") Open my garage</a>

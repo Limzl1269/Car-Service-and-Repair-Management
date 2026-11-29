@@ -1,36 +1,29 @@
 @{
-    ViewData["Title"] = "Toyoto servicing and repairs in Kuala Lumpur";
+    ViewData["Title"] = "Toyoto servicing and repairs in Kota Kinabalu";
     var packages = (List<ServicePackage>)ViewBag.Packages;
     var lineup = (List<CarModel>)ViewBag.Lineup;
     var isStaff = User.IsInRole("Staff");
+    var fromPrice = packages.Select(p => p.Price).DefaultIfEmpty().Min();
 
-    // Items for the Rotating Tab Accordion: what each package covers as plain rows, then a link to book it.
-    var serviceItems = packages.Select(p => new
-    {
-        title = p.Name,
-        description = p.Summary,
-        links = p.IncludedItems.Select(item => new { label = item, href = (string?)null })
-            .Append(new { label = $"Book this service, {p.Price.Rm()}", href = (string?)Url.Action("Service", "Booking", new { package = p.ServicePackageId }) }),
-    });
-
-    // Group the lineup by body style for the "Models we work on" section.
+    // Group the lineup by body style for the "Models we service" section.
     string Family(string body) => body.Contains("MPV") ? "MPVs" : body.Contains("SUV") || body.Contains("Pickup") ? "SUVs and pickups"
         : body.Contains("Sedan") || body.Contains("Hatchback") ? "Sedans and hatchbacks" : "Coupes";
     string[] order = ["Sedans and hatchbacks", "SUVs and pickups", "MPVs", "Coupes"];
+    string Hours(int minutes) => minutes % 60 == 0 ? $"{minutes / 60} hour{(minutes == 60 ? "" : "s")}" : $"{minutes / 60.0:0.#} hours";
 }
 
 @section Head {
     <link rel="stylesheet" href="~/lib/effect-atlas/scroll-story/effect.css" />
-    <link rel="stylesheet" href="~/lib/effect-atlas/rotating-tab-accordion/effect.css" />
     <link rel="stylesheet" href="~/lib/effect-atlas/local-clock-pill/effect.css" />
 }
 
-<section class="hero">
-    <div class="row g-5 align-items-center w-100 mx-0">
-        <div class="col-lg-6 px-0 pe-lg-4">
-            <p class="eyebrow">Toyoto specialists in Segambut, Kuala Lumpur</p>
-            <h1 class="story-heading" data-story="stage by stage">Toyoto servicing and repairs you can follow stage by stage</h1>
-            <p class="lead">Book a fixed-price service or a fault inspection online, check in with the QR pass on your phone, and watch your car move from the bay to pickup without calling the desk.</p>
+@* ---------- Hero: what we do and where, with the live product beside it ---------- *@
+<section class="hero" aria-labelledby="hero-title">
+    <div class="hero-grid w-100" data-enter>
+        <div class="hero-copy">
+            <p class="eyebrow">Toyoto specialists in Kolombong, Kota Kinabalu</p>
+            <h1 id="hero-title" data-story="Kota Kinabalu">Toyoto servicing and repairs in Kota Kinabalu</h1>
+            <p class="lead">Fixed-price services from @fromPrice.Rm(), and repairs that start with an @Workshop.DiagnosticFee.Rm() inspection. Book online, check in with the QR pass on your phone, and follow your car from the bay to pickup.</p>
             <div class="d-flex flex-wrap gap-2">
                 @if (isStaff)
                 {
@@ -39,24 +32,30 @@
                 else
                 {
                     <a class="btn btn-primary btn-lg" asp-controller="Booking" asp-action="Service">Book a service @Html.Arrow()</a>
-                    <a class="btn btn-quiet btn-lg" asp-controller="Booking" asp-action="Repair">Report a fault</a>
+                    <a class="btn btn-quiet btn-lg" asp-controller="Booking" asp-action="Repair">Book a repair</a>
                 }
             </div>
-            <p class="text-muted mt-3 mb-0">Service packages from @packages.Select(p => p.Price).DefaultIfEmpty().Min().Rm(). Repairs start with an @Workshop.DiagnosticFee.Rm() inspection.</p>
+            <div class="metrics" aria-label="The workshop in numbers">
+                <div><strong>2014</strong><span>Opened in Kolombong</span></div>
+                <div><strong>@Workshop.BaysPerSlot bays</strong><span>Lifts and diagnostics on site</span></div>
+                <div><strong>@lineup.Count models</strong><span>Toyoto cars we service</span></div>
+                <div><strong>6 months</strong><span>Or 10,000 km workmanship guarantee</span></div>
+            </div>
         </div>
 
-        @* The product promise, drawn with real components: an E-Pass and the live tracker. *@
-        <div class="col-lg-6 px-0 hero-visual" aria-label="Example of a booking pass and live progress">
-            <div class="glass job">
+        @* The product: a live job card as customers see it, and the workshop clock as a glass float card. *@
+        <div class="hero-visual" role="group" aria-label="Example: a repair booking and its live progress">
+            <div class="hero-ground" aria-hidden="true"></div>
+            <div class="surface hero-job">
                 <header>
                     <div>
-                        <div class="eyebrow mb-1">Live progress</div>
-                        <div class="h4 mb-0">Kamry, WVX 7314</div>
+                        <div class="eyebrow mb-1">Example booking, live</div>
+                        <div class="h4 mb-0">Kamry, SAB 7314 K</div>
                     </div>
                     <span class="chip chip-InProgress">In progress</span>
                 </header>
                 <ol class="tracker mb-4" aria-hidden="true">
-                    @foreach (var (stage, i) in Enum.GetValues<AppointmentStatus>().Select((s, i) => (s, i)))
+                    @foreach (var (stage, i) in Appointment.Stages.Select((s, i) => (s, i)))
                     {
                         <li class="@(i < 4 ? "done" : i == 4 ? "current" : "")"><span class="dot">@Html.Icon("check")</span><span>@stage.Label()</span></li>
                     }
@@ -66,65 +65,114 @@
                         <div class="eyebrow mb-1">Service E-Pass</div>
                         <div class="code mb-3">TAC-7K3M9Q</div>
                         <dl>
-                            <dt>Job</dt><dd>40,000km Major Comprehensive Service</dd>
+                            <dt>Job</dt><dd>Repair: front brake judder</dd>
                             <dt>Bay</dt><dd>2, technician Hafiz</dd>
-                            <dt>Ready</dt><dd>Today, about 4:30 PM</dd>
+                            <dt>Estimate</dt><dd>About 2 hours left</dd>
                         </dl>
                     </div>
                     <div class="qr"><img src="@PdfService.QrDataUri("TAC-7K3M9Q")" alt="" /></div>
+                </div>
+            </div>
+            @* Local Clock Pill (Effect Atlas): Kota Kinabalu time, and whether the desk is open now. *@
+            <div id="clock-host" class="clock-host hero-float lg" data-lg-refract aria-label="Time at the workshop"></div>
+        </div>
+    </div>
+</section>
+
+@* ---------- Service packages ---------- *@
+<section class="section" id="services" aria-labelledby="services-title">
+    <div class="section-head">
+        <h2 id="services-title">Service packages, priced before you book</h2>
+        <p>Five fixed-price jobs for routine maintenance on every Toyoto we service. The price on this list is the price on your receipt.</p>
+    </div>
+    <ol class="price-list">
+        @foreach (var p in packages)
+        {
+            <li>
+                <a class="price-row" asp-controller="Booking" asp-action="Service" asp-route-package="@p.ServicePackageId">
+                    <span>
+                        <h3>@p.Name</h3>
+                        <p>@p.Summary</p>
+                    </span>
+                    <span class="time">About @Hours(p.DurationMinutes)</span>
+                    <span class="amount">@p.Price.Rm()</span>
+                    @Html.Arrow()
+                </a>
+            </li>
+        }
+    </ol>
+    <div class="price-note">
+        <p class="mb-0 text-muted-2"><strong class="text-body">Something wrong instead?</strong> Repairs start with an @Workshop.DiagnosticFee.Rm() inspection. Parts and labour join the bill line by line once the technician has found the fault.</p>
+        <a class="btn btn-quiet" asp-controller="Booking" asp-action="Repair">Book a repair</a>
+    </div>
+</section>
+
+@* ---------- How it works: the frame on the right follows the step being read (home.js) ---------- *@
+<section class="section" id="how" aria-labelledby="how-title">
+    <div class="section-head">
+        <h2 id="how-title">From booking to pickup in three steps</h2>
+    </div>
+    <div class="chapters" data-chapters>
+        <ol class="chapter-steps">
+            <li class="is-active">
+                <span class="num">01</span>
+                <h3>Add your car</h3>
+                <p>Choose your Toyoto from our list of @lineup.Count models and enter the plate. You only do this once.</p>
+            </li>
+            <li>
+                <span class="num">02</span>
+                <h3>Pick a job and a slot</h3>
+                <p>Choose a fixed-price service, or describe the fault for a repair. Pick a day up to @Workshop.BookingWindowDays days ahead and an hour with a free bay, then pay online or at the counter.</p>
+            </li>
+            <li>
+                <span class="num">03</span>
+                <h3>Check in and follow it live</h3>
+                <p>Show the QR pass at the service desk. Your dashboard moves from checked in to ready for pickup while the technician works.</p>
+            </li>
+        </ol>
+        <div class="chapter-frame" aria-hidden="true">
+            <div class="is-active" aria-hidden="true">
+                <div class="surface panel">
+                    <div class="eyebrow mb-1">Pickup truck</div>
+                    <div class="d-flex justify-content-between align-items-baseline mb-3"><span class="h4 mb-0">Toyoto High-Lux</span><span class="ref">SAA 4821 B</span></div>
+                    <ul class="money mb-0"><li><span class="text-muted">Year</span><span>2021</span></li><li><span class="text-muted">Colour</span><span>Silver</span></li><li><span class="text-muted">Visits</span><span>3 completed</span></li></ul>
+                </div>
+            </div>
+            <div aria-hidden="true">
+                <div class="surface panel">
+                    <div class="eyebrow mb-2">Monday, 07/12/2026</div>
+                    <div class="slot-grid">
+                        <span class="choice"><strong>9:00 AM</strong><span class="small text-muted">3 bays free</span></span>
+                        <span class="choice" style="border-color: var(--accent-ink); background: var(--accent-tint)"><strong>10:00 AM</strong><span class="small text-muted">2 bays free</span></span>
+                        <span class="choice"><strong>11:00 AM</strong><span class="small text-muted">1 bay free</span></span>
+                        <span class="choice"><strong>12:00 PM</strong><span class="small text-muted">3 bays free</span></span>
+                        <span class="choice"><strong>2:00 PM</strong><span class="small text-muted">2 bays free</span></span>
+                        <span class="choice"><strong>3:00 PM</strong><span class="small text-muted">3 bays free</span></span>
+                    </div>
+                </div>
+            </div>
+            <div aria-hidden="true">
+                <div class="surface panel">
+                    <div class="d-flex justify-content-between align-items-center mb-3"><span class="h5 mb-0">Repair: Brakes</span><span class="chip chip-ReadyForPickup">Ready for pickup</span></div>
+                    <ol class="tracker">
+                        @foreach (var (stage, i) in Appointment.Stages.Select((s, i) => (s, i)))
+                        {
+                            <li class="@(i < 5 ? "done" : i == 5 ? "current" : "")"><span class="dot">@Html.Icon("check")</span><span>@stage.Label()</span></li>
+                        }
+                    </ol>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<section class="facts reveal" aria-label="What to expect">
-    <div class="glass">@Html.Icon("receipt")<div><strong>Fixed prices on every service</strong><div class="text-muted-2">The price on the package is the price on the receipt.</div></div></div>
-    <div class="glass">@Html.Icon("gauge")<div><strong>@Workshop.DiagnosticFee.Rm() to find the fault</strong><div class="text-muted-2">We inspect first. Parts and labour join the bill only after that.</div></div></div>
-    <div class="glass">@Html.Icon("coins")<div><strong>1 point back per ringgit</strong><div class="text-muted-2">Every 100 points take RM 10 off a later visit.</div></div></div>
-</section>
-
-<section class="section" id="services" aria-labelledby="services-title">
-    <div class="row mb-4 reveal">
-        <div class="col-lg-7">
-            <h2 id="services-title">Service packages</h2>
-            <p class="text-muted-2 mb-0">Five fixed-price jobs that cover routine maintenance on every model we work on. Point at a package, or tap it, to see what it includes.</p>
-        </div>
+@* ---------- The lineup, set as type ---------- *@
+<section class="section" id="lineup" aria-labelledby="lineup-title">
+    <div class="section-head">
+        <h2 id="lineup-title">@lineup.Count Toyoto models, one parts room</h2>
+        <p>We service Toyoto cars only, so the filters, pads, plugs and fluids for every model below are on our own shelves.</p>
     </div>
-    @* Rotating Tab Accordion (Effect Atlas). The cards below show until the script takes over, and stay if it cannot run. *@
-    @* A plain string, so Razor encodes the quotes for the attribute (Json.Serialize would write them raw). *@
-    <div id="services-host" class="services-host" data-items="@System.Text.Json.JsonSerializer.Serialize(serviceItems)">
-        <div class="services-fallback">
-            @foreach (var p in packages)
-            {
-                <div class="glass panel">
-                    <h3>@p.Name</h3>
-                    <p class="text-muted-2">@p.Summary</p>
-                    <a asp-controller="Booking" asp-action="Service" asp-route-package="@p.ServicePackageId">Book this service, @p.Price.Rm()</a>
-                </div>
-            }
-        </div>
-    </div>
-</section>
-
-<section class="section pt-0" id="how" aria-labelledby="how-title">
-    <h2 class="mb-4 reveal" id="how-title">How a visit works</h2>
-    <div class="steps">
-        <div class="glass reveal"><span class="num">01</span><h3 class="h5">Add your car</h3><p class="text-muted-2 mb-0">Pick the model from our list and enter the plate. You only do this once.</p></div>
-        <div class="glass reveal"><span class="num">02</span><h3 class="h5">Choose a slot</h3><p class="text-muted-2 mb-0">A fixed-price service or a fault report, any day up to @Workshop.BookingWindowDays days ahead. Pay online or at the counter.</p></div>
-        <div class="glass reveal"><span class="num">03</span><h3 class="h5">Show your E-Pass</h3><p class="text-muted-2 mb-0">We scan the QR code at the service desk and your car is checked in.</p></div>
-        <div class="glass reveal"><span class="num">04</span><h3 class="h5">Follow it live</h3><p class="text-muted-2 mb-0">Your dashboard moves from checked in to ready for pickup while the technician works.</p></div>
-    </div>
-</section>
-
-<section class="section pt-0" id="lineup" aria-labelledby="lineup-title">
-    <div class="row mb-4 reveal">
-        <div class="col-lg-7">
-            <h2 id="lineup-title">Models we work on</h2>
-            <p class="text-muted-2 mb-0">We only take @Workshop.Brand cars, so their filters, pads and fluids are on our shelves instead of on order.</p>
-        </div>
-    </div>
-    <div class="glass panel-lg lineup reveal">
+    <div class="lineup">
         @foreach (var family in lineup.GroupBy(m => Family(m.BodyType)).OrderBy(g => Array.IndexOf(order, g.Key)))
         {
             <div>
@@ -132,7 +180,7 @@
                 <ul>
                     @foreach (var m in family)
                     {
-                        <li><span>@m.DisplayName</span><span>@m.BodyType</span></li>
+                        <li><strong>@m.ModelName</strong><span>@m.BodyType</span></li>
                     }
                 </ul>
             </div>
@@ -140,41 +188,17 @@
     </div>
 </section>
 
-<section class="section pt-0" aria-label="About the workshop">
-    <div class="glass panel-lg reveal">
-        <p class="statement story-heading mb-4" data-story="in a bag">Every part we take off your car comes back to you, in a bag on the passenger seat.</p>
-        <p class="text-muted-2 col-lg-8">We have run a three-bay workshop in Segambut since 2014, on one brand only. You see the old part, the new part and the price of each before you pay the balance.</p>
-        <a class="btn btn-quiet" asp-controller="Home" asp-action="About">About the workshop @Html.Arrow()</a>
-    </div>
+@* ---------- Statement: turns to ink word by word as it crosses the screen (home.js) ---------- *@
+<section class="section" aria-label="How we work">
+    <p class="statement" data-words="in a bag">Every part we take off your car comes back to you, in a bag on the passenger seat.</p>
+    <p class="text-muted-2 mb-4" style="max-width: 56ch">Three bays in Kolombong since 2014, one make only. You see the old part, the new part and the price of each before you pay the balance.</p>
+    <a class="btn btn-quiet" asp-controller="Home" asp-action="About">About the workshop @Html.Arrow()</a>
 </section>
 
-<section class="section pt-0" id="contact" aria-labelledby="contact-title">
-    <div class="row g-4 align-items-stretch">
-        <div class="col-lg-6 reveal">
-            <div class="glass panel-lg h-100">
-                <h2 id="contact-title" class="mb-4">Find us</h2>
-                <ul class="contact-list">
-                    <li>@Html.Icon("pin")<span>@Workshop.AddressLine1<br />@Workshop.AddressLine2<br /><span class="text-muted">Customer parking is inside the blue gate.</span></span></li>
-                    <li>@Html.Icon("clock")<span>@Workshop.Hours<br /><span class="text-muted">@Workshop.ClosedDays</span></span></li>
-                    <li>@Html.Icon("phone")<a href="tel:@Workshop.Phone.Replace(" ", "")">@Workshop.Phone</a></li>
-                    <li>@Html.Icon("mail")<a href="mailto:@Workshop.Email">@Workshop.Email</a></li>
-                </ul>
-            </div>
-        </div>
-        <div class="col-lg-6 reveal">
-            <div class="glass panel-lg h-100 d-flex flex-column">
-                <h3 class="h5 mb-1">Open right now?</h3>
-                <p class="text-muted-2 mb-0">The time at the workshop, and whether the desk is open.</p>
-                @* Local Clock Pill (Effect Atlas), set to Kuala Lumpur and our opening hours. *@
-                <div id="clock-host" class="clock-host flex-grow-1"></div>
-            </div>
-        </div>
-    </div>
-</section>
+<partial name="_Visit" />
 
 @section Scripts {
     <script src="~/lib/effect-atlas/scroll-story/effect.js"></script>
-    <script src="~/lib/effect-atlas/rotating-tab-accordion/effect.js"></script>
     <script src="~/lib/effect-atlas/local-clock-pill/effect.js"></script>
     <script src="~/js/home.js" asp-append-version="true"></script>
 }

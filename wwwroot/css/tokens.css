@@ -1,0 +1,98 @@
+/* ==========================================================================
+   Toyoto Autocare Centre: design tokens. Every colour, font and radius the site uses.
+   Light: cloudy white, white surfaces, pastel blue, slate ink.
+   Dark: deep grey, charcoal surfaces, pastel green, off-white ink.
+   The <head> script in _Layout sets data-bs-theme before paint; site.js flips it.
+   ========================================================================== */
+
+:root,
+[data-bs-theme="light"] {
+    --bg: #F6F8FB;
+    --surface: #FFFFFF;                 /* calm, solid panels: tables, forms, lists */
+    --surface-2: #EEF2F7;               /* a step down: table headers, wells, tracks */
+    --field: #F8FAFC;                   /* inputs sit a shade below the panel they are on */
+    --border: rgb(30 41 59 / .1);
+    --ink: #1E293B;
+    --ink-2: #475569;
+    --ink-3: #556274;                   /* muted text, 4.6:1 on --bg */
+    --accent: #93C5FD;                  /* pastel blue: fills, dots, the tracker */
+    --accent-soft: #BFDBFE;
+    --accent-tint: rgb(147 197 253 / .22);
+    --accent-ink: #1D4ED8;              /* the accent as text, links and lines, 6.3:1 on white */
+    --cta: #1D4ED8;                     /* primary buttons */
+    --cta-hover: #1E40AF;
+    --on-cta: #FFFFFF;
+    --on-accent: #0F172A;
+    --ground-tint: #E4EEFC;             /* the hero picture's flat ground */
+    --mist-1: #DBEAFE;
+    --mist-2: #E0F2FE;
+    --mist-3: #FFFFFF;
+    --ok: #15703A;                      /* 5.5:1 on its own tint, so green chips pass AA */
+    --ok-tint: rgb(34 197 94 / .14);
+    --warn: #92400E;
+    --warn-tint: rgb(234 179 8 / .2);
+    --danger: #B91C1C;
+    --danger-tint: rgb(220 38 38 / .1);
+    --shadow: 0 1px 2px rgb(15 23 42 / .04), 0 4px 16px rgb(15 23 42 / .04);
+    --shadow-lift: 0 2px 4px rgb(15 23 42 / .05), 0 12px 28px rgb(15 23 42 / .08);
+}
+
+[data-bs-theme="dark"] {
+    color-scheme: dark;
+    --bg: #14171A;
+    --surface: #1C2126;
+    --surface-2: #232931;
+    --field: #171B1F;
+    --border: rgb(241 245 249 / .09);
+    --ink: #F1F5F9;
+    --ink-2: #CBD5E1;
+    --ink-3: #94A3B8;
+    --accent: #86EFAC;                  /* pastel green */
+    --accent-soft: #A7F3D0;
+    --accent-tint: rgb(134 239 172 / .13);
+    --accent-ink: #86EFAC;
+    --cta: #86EFAC;
+    --cta-hover: #A7F3D0;
+    --on-cta: #0B1F14;                  /* dark ink on the bright green button */
+    --on-accent: #0B1F14;
+    --ground-tint: #18211D;
+    --mist-1: rgb(134 239 172 / .09);
+    --mist-2: rgb(16 185 129 / .07);
+    --mist-3: rgb(148 163 184 / .05);
+    --ok: #86EFAC;
+    --ok-tint: rgb(134 239 172 / .14);
+    --warn: #FCD34D;
+    --warn-tint: rgb(252 211 77 / .14);
+    --danger: #FCA5A5;
+    --danger-tint: rgb(252 165 165 / .12);
+    --shadow: 0 1px 0 rgb(255 255 255 / .03) inset;
+    --shadow-lift: 0 12px 28px rgb(0 0 0 / .35);
+}
+
+/* Type: Red Hat Display for headings, Red Hat Text for reading, Red Hat Mono for codes. */
+:root {
+    --font-display: "Red Hat Display", system-ui, sans-serif;
+    --font-text: "Red Hat Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "Red Hat Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --r-sm: 10px;                       /* controls */
+    --r-md: 16px;                       /* cards and panels */
+    --r-lg: 24px;                       /* large frames */
+    --ease: cubic-bezier(.22, 1, .36, 1);
+    --header-h: 76px;
+}
+
+/* Bootstrap reads these, so its components follow the theme. */
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+    --bs-body-bg: var(--bg);
+    --bs-body-color: var(--ink);
+    --bs-emphasis-color: var(--ink);
+    --bs-secondary-color: var(--ink-3);
+    --bs-border-color: var(--border);
+    --bs-link-color: var(--accent-ink);
+    --bs-link-hover-color: var(--ink);
+    --bs-body-font-family: var(--font-text);
+}
+[data-bs-theme="light"] { --bs-link-color-rgb: 29, 78, 216; --bs-link-hover-color-rgb: 30, 41, 59; }
+[data-bs-theme="dark"] { --bs-link-color-rgb: 134, 239, 172; --bs-link-hover-color-rgb: 241, 245, 249; }

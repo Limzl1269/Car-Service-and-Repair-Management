@@ -5,7 +5,8 @@ namespace CarServiceAndRepairManagement.Models;
 
 public enum AppointmentType { Service, Repair }
 
-// The order matters: the live tracker shows every stage up to the current one as done.
+// The order matters: the live tracker draws the stages from Booked to Completed in this order.
+// Cancelled is not a tracker stage; it closes a booking the customer called off before check-in.
 public enum AppointmentStatus
 {
     Booked,
@@ -15,6 +16,7 @@ public enum AppointmentStatus
     [Display(Name = "In progress")] InProgress,
     [Display(Name = "Ready for pickup")] ReadyForPickup,
     Completed,
+    Cancelled,
 }
 
 [Index(nameof(ReferenceCode), IsUnique = true)]
@@ -42,7 +44,13 @@ public class Appointment
 
     [StringLength(1000)] public string? MechanicNotes { get; set; }
     public DateTime ScheduledAt { get; set; }
+
+    // Set it with MoveTo (or to Cancelled), so StagesReached stays true.
     public AppointmentStatus Status { get; set; }
+
+    // The tracker stages this car has actually been through, one bit per stage, so a stage the job skipped
+    // (a service that never waited for parts) is not ticked. 0 means a booking made before this was recorded.
+    public int StagesReached { get; set; }
 
     // The package price or the diagnostic fee, copied at booking so later price changes never alter this bill.
     public decimal BaseCharge { get; set; }
@@ -54,15 +62,36 @@ public class Appointment
 
     // ---- Calculated, not stored. The money values need Parts and Payments loaded. ----
 
+    // The stages the live tracker shows, in order.
+    public static readonly AppointmentStatus[] Stages = Enum.GetValues<AppointmentStatus>().Where(s => s != AppointmentStatus.Cancelled).ToArray();
+
     public bool IsRepair => Type == AppointmentType.Repair;
+    public bool IsCancelled => Status == AppointmentStatus.Cancelled;
+    public bool IsClosed => Status is AppointmentStatus.Completed or AppointmentStatus.Cancelled;
+
+    // A booking can be moved or cancelled by the customer until the car is checked in.
+    public bool CanChange => Status == AppointmentStatus.Booked;
+
+    public bool HasReached(AppointmentStatus stage) =>
+        StagesReached == 0 ? stage <= Status : (StagesReached & 1 << (int)stage) != 0;
+
+    // Moves the booking to a tracker stage and records that it got there.
+    public void MoveTo(AppointmentStatus stage)
+    {
+        if (StagesReached == 0) StagesReached = Stages.Where(s => s <= Status).Aggregate(0, (bits, s) => bits | 1 << (int)s);
+        Status = stage;
+        StagesReached |= 1 << (int)stage;
+    }
+
     public bool InvoiceFinal => InvoiceFinalizedAt != null;
     public decimal PartsTotal => Parts.Sum(p => p.UnitPrice * p.Quantity);
 
     // Parts used on a service are covered by the fixed package price; a repair bills them once the invoice is final.
-    public decimal TotalCharge => BaseCharge + (IsRepair && InvoiceFinal ? PartsTotal + (LaborCost ?? 0) : 0);
+    // A cancelled booking charges nothing.
+    public decimal TotalCharge => IsCancelled ? 0 : BaseCharge + (IsRepair && InvoiceFinal ? PartsTotal + (LaborCost ?? 0) : 0);
 
-    // Everything already accounted for: paid, owed at the counter, or knocked off with points.
-    public decimal Covered => Payments.Sum(p => p.Amount + p.Discount);
+    // Everything already accounted for: paid, owed at the counter, or knocked off with points (not refunded or called off).
+    public decimal Covered => Payments.Where(p => p.Status is PaymentStatus.Paid or PaymentStatus.Pending).Sum(p => p.Amount + p.Discount);
     public decimal BalanceDue => Math.Max(0, TotalCharge - Covered);
     public decimal AwaitingCounter => Payments.Where(p => p.Status == PaymentStatus.Pending).Sum(p => p.Amount);
     public bool IsSettled => BalanceDue == 0 && AwaitingCounter == 0;

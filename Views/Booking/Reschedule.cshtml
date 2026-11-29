@@ -1,0 +1,40 @@
+@model SlotViewModel
+@{
+    var booking = (Appointment)ViewBag.Appointment;
+    ViewData["Title"] = "Move a booking";
+    ViewData["SlotStep"] = 1;
+}
+
+<div class="toolbar">
+    <div>
+        <p class="eyebrow mb-1"><a asp-controller="Appointments" asp-action="Details" asp-route-id="@booking.AppointmentId">@booking.ReferenceCode</a> / Move</p>
+        <h1>Move your booking</h1>
+        <p class="text-muted-2 mb-0">@booking.Title for @booking.Vehicle.Label. Pick a new day and time; your E-Pass and payment stay the same.</p>
+    </div>
+</div>
+
+@* data-package tells booking.js how long the job is, so only slots that end by closing time are offered. *@
+<form asp-action="Reschedule" asp-route-id="@booking.AppointmentId" method="post" id="booking" class="row g-4"
+      data-slots-url="@Url.Action("Slots")" data-min="@ViewBag.MinDate" data-max="@ViewBag.MaxDate" data-package="@booking.ServicePackageId">
+    <div class="col-lg-8">
+        <div asp-validation-summary="ModelOnly" class="alert alert-err" role="alert"></div>
+        <partial name="_PickSlot" model="Model" />
+    </div>
+
+    <div class="col-lg-4">
+        <aside class="surface panel position-sticky" style="top: 96px">
+            <h2 class="h5 mb-3">Summary</h2>
+            <ul class="money mb-4">
+                <li class="text-muted-2"><span>Booked now</span><span>@booking.ScheduledAt.Stamp()</span></li>
+                <li class="total"><span>Moving to</span><span id="sum-when">Pick a day and time</span></li>
+            </ul>
+            <button type="submit" class="btn btn-primary w-100">Move my booking @Html.Arrow()</button>
+            <a class="btn btn-quiet w-100 mt-2" asp-controller="Appointments" asp-action="Details" asp-route-id="@booking.AppointmentId">Keep the current time</a>
+        </aside>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/booking.js" asp-append-version="true"></script>
+}

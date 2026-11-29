@@ -83,7 +83,7 @@ public class GarageController(AppDbContext db) : Controller
         if (await Mine(id) is not { } vehicle) return NotFound();
 
         var statuses = await db.Appointments.Where(a => a.VehicleId == id).Select(a => a.Status).ToListAsync();
-        if (statuses.Any(s => s != AppointmentStatus.Completed))
+        if (statuses.Any(s => s is not (AppointmentStatus.Completed or AppointmentStatus.Cancelled)))
         {
             TempData["Error"] = $"{vehicle.PlateNumber} has an open booking. It can be removed once that visit is completed.";
             return RedirectToAction(nameof(Index));

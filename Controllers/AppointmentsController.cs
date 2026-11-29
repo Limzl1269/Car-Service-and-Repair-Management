@@ -20,8 +20,8 @@ public class AppointmentsController(AppDbContext db, IHubContext<WorkshopHub> hu
         var appointments = await Full().Where(a => a.CustomerId == id).OrderByDescending(a => a.ScheduledAt).ToListAsync();
         return View(new CustomerDashboardViewModel(
             (await db.Customers.FindAsync(id))!,
-            appointments.Where(a => a.Status != AppointmentStatus.Completed).OrderBy(a => a.ScheduledAt).ToList(),
-            appointments.Where(a => a.Status == AppointmentStatus.Completed).ToList(),
+            appointments.Where(a => !a.IsClosed).OrderBy(a => a.ScheduledAt).ToList(),
+            appointments.Where(a => a.IsClosed).ToList(),
             await db.LoyaltyTransactions.Where(t => t.CustomerId == id).OrderByDescending(t => t.CreatedAt).Take(8).ToListAsync(),
             await db.Vehicles.CountAsync(v => v.CustomerId == id && !v.IsArchived)));
     }
@@ -63,6 +63,44 @@ public class AppointmentsController(AppDbContext db, IHubContext<WorkshopHub> hu
         TempData["Success"] = payment.Status == PaymentStatus.Paid
             ? "Payment received. Your updated receipt is ready to download."
             : $"Noted. Please pay {payment.Amount.Rm()} at the counter when you collect your car.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    // Calls off a booking before the car is checked in: online payments are refunded in full, a counter payment is
+    // dropped, points used come back, and the bay is freed (BookedPerSlot skips cancelled bookings).
+    [HttpPost]
+    public async Task<IActionResult> Cancel(int id)
+    {
+        if (await Mine(id) is not { } appointment) return NotFound();
+        if (!appointment.CanChange || appointment.Parts.Count > 0)
+        {
+            TempData["Error"] = "This booking can no longer be cancelled online. Please call the service desk.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var refunded = 0m;
+        foreach (var payment in appointment.Payments)
+        {
+            if (payment.Status == PaymentStatus.Paid) { payment.Status = PaymentStatus.Refunded; refunded += payment.Amount; }
+            else if (payment.Status == PaymentStatus.Pending) payment.Status = PaymentStatus.Cancelled;
+        }
+        var points = appointment.Payments.Sum(p => p.PointsRedeemed);
+        LoyaltyService.Return(appointment.Customer, appointment, points);
+        appointment.Status = AppointmentStatus.Cancelled;
+        appointment.Logs.Add(new AppointmentLog
+        {
+            ActorName = appointment.Customer.FullName,
+            Message = "Cancelled by the customer" + (refunded > 0 ? $", {refunded.Rm()} refunded" : ""),
+        });
+        await db.SaveChangesAsync();
+        await hub.BookingCancelled(appointment);
+
+        TempData["Success"] = string.Join(" ", new[]
+        {
+            "Booking cancelled.",
+            refunded > 0 ? $"{refunded.Rm()} will be refunded to the card or bank account you paid with." : null,
+            points > 0 ? $"Your {points} loyalty points are back in your account." : null,
+        }.OfType<string>());
         return RedirectToAction(nameof(Details), new { id });
     }
 

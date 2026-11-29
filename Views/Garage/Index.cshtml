@@ -10,7 +10,7 @@
 
 @if (Model.Count == 0)
 {
-    <div class="glass empty">
+    <div class="surface empty">
         @Html.Icon("car")
         <p class="mb-3">No cars yet. Add one to start booking.</p>
         <a class="btn btn-primary" asp-action="Vehicle">Add your first car</a>
@@ -21,9 +21,9 @@ else
     <div class="row g-4">
         @foreach (var v in Model)
         {
-            var open = v.Appointments.FirstOrDefault(a => a.Status != AppointmentStatus.Completed);
+            var open = v.Appointments.FirstOrDefault(a => !a.IsClosed);
             <div class="col-md-6 col-xl-4">
-                <article class="glass panel h-100 d-flex flex-column">
+                <article class="surface panel h-100 d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-start mb-3">
                         <div>
                             <div class="eyebrow mb-1">@v.CarModel.BodyType</div>

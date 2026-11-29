@@ -12,7 +12,7 @@
 
 <div class="row g-4">
     <div class="col-lg-7">
-        <section class="glass panel-lg">
+        <section class="surface panel-lg">
             <div class="scanner mb-3">
                 <video id="camera" playsinline muted hidden></video>
                 <div class="frame" aria-hidden="true" hidden></div>
@@ -25,7 +25,7 @@
         </section>
     </div>
     <div class="col-lg-5">
-        <form asp-action="CheckIn" method="post" id="checkin-form" class="glass panel mb-4">
+        <form asp-action="CheckIn" method="post" id="checkin-form" class="surface panel mb-4">
             <h2 class="h5 mb-3">Type the code</h2>
             <label for="code" class="form-label">Reference code</label>
             <div class="input-group">
@@ -34,7 +34,7 @@
             </div>
         </form>
 
-        <section class="glass panel">
+        <section class="surface panel">
             <h2 class="h5 mb-2">Still to arrive today</h2>
             @if (Model.Count == 0)
             {

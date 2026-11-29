@@ -1,17 +1,19 @@
 @model Appointment
-@* Live vehicle status tracker. live.js finds it by data-tracker and moves it when the staff change the stage. *@
+@* Live vehicle status tracker. live.js finds it by data-tracker and moves it when the staff change the stage.
+   A stage before the current one that the car never went through (a service skips Diagnosing) is drawn as skipped. *@
 @{
     var current = (int)Model.Status;
     var finished = Model.Status == AppointmentStatus.Completed;
 }
 <ol class="tracker" data-tracker="@Model.AppointmentId" aria-label="Progress of @Model.ReferenceCode">
-    @foreach (var stage in Enum.GetValues<AppointmentStatus>())
+    @foreach (var stage in Appointment.Stages)
     {
         var i = (int)stage;
-        var state = i < current || finished ? "done" : i == current ? "current" : "";
+        var passed = i < current || finished;
+        var state = i == current && !finished ? "current" : passed ? (Model.HasReached(stage) ? "done" : "skipped") : "";
         <li class="@state" data-stage="@i" aria-current="@(state == "current" ? "step" : null)">
             <span class="dot">@Html.Icon("check")</span>
-            <span>@stage.Label()</span>
+            <span>@stage.Label()<span class="skip-note visually-hidden">, skipped</span></span>
         </li>
     }
 </ol>

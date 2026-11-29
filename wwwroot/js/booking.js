@@ -64,7 +64,7 @@ calendar.addEventListener('click', event => {
         dateInput.value = button.dataset.date;
         toggleCalendar(false);
         opener.focus();
-        loadSlots();
+        dateInput.dispatchEvent(new Event('change', { bubbles: true })); // loads the slots and updates the summary
     }
 });
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !calendar.hidden) { toggleCalendar(false); opener.focus(); } });
@@ -84,28 +84,50 @@ async function loadSlots() {
 
     slotMessage('Checking the bays...');
     try {
-        const response = await fetch(`${form.dataset.slotsUrl}?date=${encodeURIComponent(dateInput.value)}`);
+        // The job's length decides which slots end by closing time: the chosen package, the booking being moved, or a repair inspection.
+        const job = form.querySelector('input[name="ServicePackageId"]:checked')?.value ?? form.dataset.package ?? '';
+        const response = await fetch(`${form.dataset.slotsUrl}?date=${encodeURIComponent(dateInput.value)}&package=${encodeURIComponent(job)}`);
         if (!response.ok) return slotMessage(await response.text());
         const wanted = slots.dataset.selected;
         slots.replaceChildren(...(await response.json()).map(slot => {
             const label = document.createElement('label');
             label.className = 'choice';
             const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'Slot', value: slot.value });
-            input.disabled = slot.past || slot.free === 0;
+            input.disabled = slot.past || slot.free === 0 || !slot.fits;
             input.checked = !input.disabled && slot.value === wanted;
-            const note = slot.past ? 'Passed' : slot.free === 0 ? 'Full' : `${slot.free} bay${slot.free === 1 ? '' : 's'} free`;
+            let note = `${slot.free} bay${slot.free === 1 ? '' : 's'} free`;
+            if (slot.past) note = 'Passed';
+            else if (!slot.fits) note = 'Ends after 6 PM';
+            else if (slot.free === 0) note = 'Full';
             label.append(input,
                 Object.assign(document.createElement('span'), { className: 'fw-semibold', textContent: slot.label }),
                 Object.assign(document.createElement('span'), { className: 'text-muted small', textContent: note }));
             return label;
         }));
-        if (!slots.querySelector('input:not(:disabled)')) slotMessage('Every slot on this day is taken. Try another date.');
+        if (!slots.querySelector('input:not(:disabled)')) slotMessage('No free slot on this day fits this job. Try another date.');
+        recap();
     } catch {
         slotMessage('Could not load the slots. Check your connection and pick the date again.');
     }
 }
 
 slots.addEventListener('change', event => { slots.dataset.selected = event.target.value; });
+
+// ---- Summary recap: the chosen day and time, and a button that does not say "pay" when paying at the counter ----
+function recap() {
+    const when = document.getElementById('sum-when');
+    const slot = slots.querySelector('input:checked');
+    if (when) when.textContent = parse(dateInput.value) && slot ? `${dateInput.value}, ${slot.nextElementSibling.textContent}` : 'Pick a day and time';
+    if (!form.querySelector('input[name="PaymentMethod"]')) return; // the move-booking page keeps its own button
+    const label = form.querySelector('button[type="submit"]')?.firstChild;
+    const counter = form.querySelector('input[name="PaymentMethod"]:checked')?.value === 'Counter';
+    if (label?.nodeType === Node.TEXT_NODE) label.textContent = counter ? 'Confirm booking ' : 'Confirm and pay ';
+}
+form.addEventListener('change', recap);
+recap();
+
+// A different package can change which slots end by closing time.
+form.addEventListener('change', event => { if (event.target.name === 'ServicePackageId' && parse(dateInput.value)) loadSlots(); });
 dateInput.addEventListener('change', loadSlots);
 dateInput.addEventListener('input', () => { if (parse(dateInput.value)) loadSlots(); });
 if (dateInput.value) loadSlots();

@@ -5,10 +5,11 @@ public static class Workshop
 {
     public const string Name = "Toyoto Autocare Centre";
     public const string Brand = "Toyoto";
-    public const string Phone = "+60 3-5555 0186";
-    public const string Email = "service@toyotoautocare.local";
-    public const string AddressLine1 = "Lot 7, Jalan Bengkel Utama 3";
-    public const string AddressLine2 = "Taman Perindustrian Segambut, 51200 Kuala Lumpur";
+    public const string Phone = "+60 88-555 186";
+    public const string Email = "service@toyotoautocare.example";
+    // Fictional contact details: street and district only, a phone that is not a real line, a .example mailbox.
+    public const string AddressLine1 = "Jalan Bengkel Utama, Kolombong";
+    public const string AddressLine2 = "Kota Kinabalu, Sabah";
     public const string Hours = "Monday to Saturday, 8:30 AM to 6:00 PM";
     public const string ClosedDays = "Closed on Sundays and public holidays";
 
@@ -20,6 +21,23 @@ public static class Workshop
 
     public static readonly TimeSpan[] Slots =
         [new(9, 0, 0), new(10, 0, 0), new(11, 0, 0), new(12, 0, 0), new(14, 0, 0), new(15, 0, 0), new(16, 0, 0), new(17, 0, 0)];
+
+    // A job must be finished by closing time. A repair books the inspection, so it needs an hour.
+    public static readonly TimeSpan ClosingTime = new(18, 0, 0);
+    public const int InspectionMinutes = 60;
+    public static bool Fits(TimeSpan start, int minutes) => start + TimeSpan.FromMinutes(minutes) <= ClosingTime;
+
+    // Runs at startup (debug builds), like LoyaltyService.SelfCheck.
+    public static void SelfCheck()
+    {
+        System.Diagnostics.Debug.Assert(Fits(new(14, 0, 0), 240) && !Fits(new(15, 0, 0), 240) && Fits(new(17, 0, 0), InspectionMinutes));
+        var job = new Appointment();             // no stage history yet
+        job.MoveTo(AppointmentStatus.CheckedIn);
+        job.MoveTo(AppointmentStatus.InProgress); // skips Diagnosing and Waiting for parts
+        System.Diagnostics.Debug.Assert(job.HasReached(AppointmentStatus.Booked) && job.HasReached(AppointmentStatus.CheckedIn)
+            && !job.HasReached(AppointmentStatus.Diagnosing) && job.HasReached(AppointmentStatus.InProgress)
+            && !job.HasReached(AppointmentStatus.Completed));
+    }
 
     public static bool IsOpenOn(DateTime day) => day.DayOfWeek != DayOfWeek.Sunday;
 

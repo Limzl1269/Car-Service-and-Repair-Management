@@ -13,15 +13,15 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3"><div class="glass stat h-100"><div class="label">Booked for today</div><div class="figure">@Model.Today.Count</div><div class="sub">@Model.Today.Count(a => a.Status == AppointmentStatus.Booked) not checked in yet</div></div></div>
-    <div class="col-6 col-lg-3"><div class="glass stat h-100"><div class="label">In the workshop</div><div class="figure">@inWorkshop</div><div class="sub">of @(Workshop.BaysPerSlot) bays per slot</div></div></div>
-    <div class="col-6 col-lg-3"><div class="glass stat h-100"><div class="label">Awaiting counter payment</div><div class="figure">@Model.AwaitingPayment</div><div class="sub">payments to take at the desk</div></div></div>
-    <div class="col-6 col-lg-3"><a class="glass stat h-100 d-block text-decoration-none" asp-controller="Inventory" asp-action="Index" asp-route-low="true"><div class="label">Parts at or below threshold</div><div class="figure">@Model.LowStock.Count</div><div class="sub">open inventory</div></a></div>
+    <div class="col-6 col-lg-3"><div class="surface stat h-100"><div class="label">Booked for today</div><div class="figure">@Model.Today.Count</div><div class="sub">@Model.Today.Count(a => a.Status == AppointmentStatus.Booked) not checked in yet</div></div></div>
+    <div class="col-6 col-lg-3"><div class="surface stat h-100"><div class="label">In the workshop</div><div class="figure">@inWorkshop</div><div class="sub">of @(Workshop.BaysPerSlot) bays per slot</div></div></div>
+    <div class="col-6 col-lg-3"><div class="surface stat h-100"><div class="label">Awaiting counter payment</div><div class="figure">@Model.AwaitingPayment</div><div class="sub">payments to take at the desk</div></div></div>
+    <div class="col-6 col-lg-3"><a class="surface stat h-100 d-block text-decoration-none" asp-controller="Inventory" asp-action="Index" asp-route-low="true"><div class="label">Parts at or below threshold</div><div class="figure">@Model.LowStock.Count</div><div class="sub">open inventory</div></a></div>
 </div>
 
 <div class="row g-4">
     <div class="col-xl-8">
-        <section class="glass">
+        <section class="surface">
             <div class="d-flex justify-content-between align-items-center p-4 pb-2">
                 <h2 class="h5 mb-0">Open appointments</h2>
                 <a asp-controller="Workshop" asp-action="Index">All appointments</a>
@@ -54,7 +54,7 @@
     </div>
 
     <div class="col-xl-4">
-        <section class="glass panel mb-4">
+        <section class="surface panel mb-4">
             <h2 class="h5 mb-2">Low stock</h2>
             @if (Model.LowStock.Count == 0)
             {
@@ -74,7 +74,7 @@
             }
         </section>
 
-        <section class="glass panel">
+        <section class="surface panel">
             <h2 class="h5 mb-2">Recent activity</h2>
             @if (Model.Activity.Count == 0)
             {

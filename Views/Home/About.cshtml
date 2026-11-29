@@ -6,64 +6,114 @@
     <link rel="stylesheet" href="~/lib/effect-atlas/scroll-story/effect.css" />
 }
 
-<section class="about-hero">
-    <p class="eyebrow">About us</p>
-    <h1 class="story-heading col-lg-9" data-story="one brand">A workshop that works on one brand</h1>
-    <p class="lead col-lg-8 mt-3">@Workshop.Name started in 2014 as two lifts and a parts shelf in Segambut. We chose to work on @Workshop.Brand cars only, and that is still the rule.</p>
-</section>
-
-<section class="section-tight">
-    <div class="row g-4">
-        <div class="col-lg-7 reveal">
-            <div class="glass panel-lg h-100">
-                <h2 class="h3">Our story</h2>
-                <p class="text-muted-2">Working on one family of engines means our technicians learn them properly, and the parts room carries what those engines need. Oil filters, brake pads and coolant for every model in the lineup are on the shelf, so a routine service does not wait on a delivery.</p>
-                <p class="text-muted-2 mb-0">Today we run three bays, six days a week, for owners across the Klang Valley. Most of them book online, check in with the QR pass and follow the work from their phone.</p>
-            </div>
+<section class="section" aria-labelledby="about-title">
+    <div class="row g-4 g-lg-5 align-items-end" data-enter>
+        <div class="col-lg-7">
+            <p class="eyebrow">About us</p>
+            <h1 id="about-title" data-story="Toyoto-only">A Toyoto-only workshop in Kolombong since 2014</h1>
+            <p class="lead mt-4 mb-0">Two lifts and a parts shelf in 2014. Three bays, a diagnostics bench and a parts room today, and still one make on the floor.</p>
         </div>
-        <div class="col-lg-5 reveal">
-            <div class="glass panel-lg h-100">
-                <span class="text-accent">@Html.Icon("shield", "i i-lg")</span>
-                <h2 class="h3 mt-3">Our quality guarantee</h2>
-                <p class="text-muted-2 mb-0">Workmanship on every service and repair is guaranteed for 6 months or 10,000 km, whichever comes first. If the same fault comes back in that time, we fix it with no labour charge. Parts carry their maker's warranty on top.</p>
-            </div>
+        <div class="col-lg-5">
+            <ul class="facts-list">
+                <li><span>Opened</span><span>2014, Kolombong</span></li>
+                <li><span>Service bays</span><span>@Workshop.BaysPerSlot</span></li>
+                <li><span>Make we service</span><span>Toyoto only</span></li>
+                <li><span>Open</span><span>Monday to Saturday</span></li>
+                <li><span>Workmanship guarantee</span><span>6 months or 10,000 km</span></li>
+            </ul>
         </div>
     </div>
 </section>
 
-<section class="section-tight">
-    <div class="glass panel-lg reveal">
-        <div class="row g-4 align-items-center">
-            <div class="col-lg-5">
-                <span class="text-accent">@Html.Icon("users", "i i-lg")</span>
-                <h2 class="h3 mt-3 mb-0">Certified technicians</h2>
-            </div>
-            <div class="col-lg-7">
-                <p class="text-muted-2">Every technician on the floor has passed the @Workshop.Brand service technician programme and renews it every two years.</p>
-                <p class="text-muted-2 mb-0">Juniors work beside a senior for their first year, and a senior technician signs off every repair before the car leaves the bay.</p>
-            </div>
+<section class="section" aria-labelledby="story-title">
+    <div class="row g-4 g-lg-5">
+        <div class="col-lg-5"><h2 id="story-title">Why we work on one make</h2></div>
+        <div class="col-lg-7">
+            <p class="lead">A technician who sees the same engines every week knows where they leak, which bolts seize in our humidity and how a worn pad sounds on a High-Lux before it shows on the dashboard.</p>
+            <p class="text-muted-2 mb-0">Keeping to one make also keeps the parts room honest. Filters, pads, plugs and fluids for every model on our list are on the shelf, so a routine service does not wait on a delivery from the peninsula. Most of our customers book online, check in with the QR pass and follow the work from their phone.</p>
         </div>
     </div>
 </section>
 
-<section class="section-tight" aria-labelledby="values-title">
-    <h2 id="values-title" class="mb-4 reveal">How we work</h2>
-    <div class="row g-4">
-        <div class="col-md-4 reveal"><div class="glass panel h-100 value"><h3>The old part comes back to you</h3><p class="text-muted-2 mb-0">Anything we replace goes in a labelled bag on the passenger seat, so you can see why it came off.</p></div></div>
-        <div class="col-md-4 reveal"><div class="glass panel h-100 value"><h3>You see the bill line by line</h3><p class="text-muted-2 mb-0">Every part, its price and the labour are on your receipt before you pay the balance.</p></div></div>
-        <div class="col-md-4 reveal"><div class="glass panel h-100 value"><h3>Fixed prices where the work is predictable</h3><p class="text-muted-2 mb-0">Routine services are priced up front. Repairs start with an inspection, so the price comes from your car and not a guess.</p></div></div>
-    </div>
+<section class="section" aria-labelledby="standards-title">
+    <div class="section-head"><h2 id="standards-title">How our technicians work</h2></div>
+    <ol class="standards">
+        <li><h3>Trained on the make</h3><p>Every technician has passed the @Workshop.Brand service technician programme and renews it every two years.</p></li>
+        <li><h3>A senior signs off</h3><p>Juniors work beside a senior technician for their first year, and a senior signs off every repair before the car leaves the bay.</p></li>
+        <li><h3>Torqued to the manual</h3><p>Wheel nuts, sump plugs and calliper bolts are tightened to the workshop manual's figures and ticked off on the job card.</p></li>
+        <li><h3>A road test before handover</h3><p>Repairs and the 40,000km service end with a short road test by the technician who did the work.</p></li>
+    </ol>
 </section>
 
-<section class="section">
-    <div class="glass panel-lg reveal">
-        <p class="statement story-heading mb-4" data-story="can wait">We would rather tell you a part can wait than sell you one you do not need.</p>
-        <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-primary" asp-controller="Booking" asp-action="Service">Book a service @Html.Arrow()</a>
-            <a class="btn btn-quiet" asp-controller="Booking" asp-action="Repair">Report a fault</a>
+<section class="section" aria-labelledby="parts-title">
+    <div class="row g-4 g-lg-5">
+        <div class="col-lg-6">
+            <h2 id="parts-title">Genuine-spec parts, and the old ones back</h2>
+            <p class="lead mt-4">We fit parts made to each model's original specification: filters, pads, plugs, belts and fluids rated for the engine they go into.</p>
+            <p class="text-muted-2 mb-0">Every part is on your receipt with its price. The one we took off goes in a labelled bag on the passenger seat, so you can see why it came out.</p>
+        </div>
+        <div class="col-lg-6">
+            <ul class="facts-list">
+                <li><span>Engine oil</span><span>Fully synthetic, semi-synthetic, diesel</span></li>
+                <li><span>Filters</span><span>Oil, air, cabin and fuel</span></li>
+                <li><span>Brakes</span><span>Ceramic pads, DOT 4 fluid</span></li>
+                <li><span>Ignition</span><span>Iridium spark plugs</span></li>
+                <li><span>Electrical</span><span>Maintenance-free 12V batteries</span></li>
+                <li><span>Air conditioning</span><span>R134a refrigerant, charcoal filters</span></li>
+            </ul>
         </div>
     </div>
 </section>
+
+<section class="section" aria-labelledby="bays-title">
+    <div class="section-head">
+        <h2 id="bays-title">Three bays, each set up for its own work</h2>
+        <p>Every booking slot has room for three cars, one in each bay.</p>
+    </div>
+    <div class="bays">
+        <div class="surface">
+            <span class="num">Bay 01</span>
+            <h3>Quick service</h3>
+            <p class="text-muted-2 mb-0">Oil and filter changes, fluid top-ups and the periodic inspections.</p>
+            <ul><li>Oil drain and refill station</li><li>Tyre pressure and tread check</li><li>Most jobs done in 1 to 2 hours</li></ul>
+        </div>
+        <div class="surface">
+            <span class="num">Bay 02</span>
+            <h3>Brakes, suspension and tyres</h3>
+            <p class="text-muted-2 mb-0">A two-post lift for everything under the car.</p>
+            <ul><li>Two-post lift</li><li>Wheel balancer and alignment kit</li><li>Brake fluid bleeder</li></ul>
+        </div>
+        <div class="surface">
+            <span class="num">Bay 03</span>
+            <h3>Diagnostics and electrical</h3>
+            <p class="text-muted-2 mb-0">Where repairs start: the @Workshop.DiagnosticFee.Rm() inspection happens here.</p>
+            <ul><li>Diagnostic scan tool</li><li>Battery and charging tester</li><li>Air-conditioning service station</li></ul>
+        </div>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="hours-title">
+    <div class="row g-4 g-lg-5">
+        <div class="col-lg-6">
+            <h2 id="hours-title" class="mb-4">Opening hours</h2>
+            <table class="hours">
+                <tbody>
+                    <tr><th scope="row">Monday to Saturday</th><td>8:30 AM to 6:00 PM</td></tr>
+                    <tr><th scope="row">Sunday</th><td>Closed</td></tr>
+                    <tr><th scope="row">Public holidays</th><td>Closed</td></tr>
+                </tbody>
+            </table>
+            <p class="text-muted mt-3 mb-0">The last booking slot starts at 5:00 PM.</p>
+        </div>
+        <div class="col-lg-6">
+            <h2 class="mb-4">Our guarantee</h2>
+            <p class="lead">Workmanship on every service and repair is guaranteed for 6 months or 10,000 km, whichever comes first.</p>
+            <p class="text-muted-2 mb-0">If the same fault comes back in that time, we fix it with no labour charge. Parts carry their maker's warranty on top.</p>
+        </div>
+    </div>
+</section>
+
+<partial name="_Visit" />
 
 @section Scripts {
     <script src="~/lib/effect-atlas/scroll-story/effect.js"></script>

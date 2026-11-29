@@ -12,38 +12,43 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] | @Workshop.Name</title>
-    <meta name="description" content="Fixed-price servicing and inspected repairs for Toyoto cars in Kuala Lumpur, with online booking and live progress." />
+    <meta name="description" content="Fixed-price servicing and inspected repairs for Toyoto cars in Kota Kinabalu, with online booking and live progress." />
     <script>
         // Set the theme before anything paints, so a reload never flashes the wrong colours.
         document.documentElement.classList.add('js');
         document.documentElement.dataset.bsTheme = localStorage.getItem('theme')
             ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     </script>
+    <meta name="theme-color" content="#F6F8FB" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14171A" media="(prefers-color-scheme: dark)" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/effect-atlas/redrawn-arrow-hover/effect.css" />
     @await RenderSectionAsync("Head", required: false)
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/liquid-glass.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="rd-stage">
     <partial name="_Icons" />
     <div class="ambient" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-    <a class="visually-hidden-focusable btn btn-primary position-absolute m-2" href="#main">Skip to content</a>
+    <a class="visually-hidden-focusable btn btn-primary position-absolute m-2" style="z-index: 1100" href="#main">Skip to content</a>
 
     <header class="site-header">
         <div class="container">
-            <nav class="navbar @(isStaff ? "navbar-expand-xl" : "navbar-expand-lg") glass site-nav" aria-label="Main">
+            @* Liquid glass: refracts what scrolls under it (liquid-glass.js) and turns denser once the page moves. *@
+            <nav class="navbar @(isStaff ? "navbar-expand-xl" : "navbar-expand-lg") lg site-nav" data-lg-refract aria-label="Main">
                 <a class="navbar-brand brand" href="@(isStaff ? Url.Action("Dashboard", "Staff") : home)">
-                    <span class="brand-mark">@Html.Icon("wrench")</span>
-                    <span>Toyoto Autocare<small>@(isStaff ? "Staff portal" : "Centre, Kuala Lumpur")</small></span>
+                    <span class="brand-mark" aria-hidden="true">T</span>
+                    <span>Toyoto Autocare<small>@(isStaff ? "Staff portal" : "Kota Kinabalu")</small></span>
                 </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Open menu">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="nav">
-                    <ul class="navbar-nav mx-lg-auto mx-xl-auto gap-lg-1">
+                    <ul class="navbar-nav mx-lg-auto gap-lg-1">
                         @if (isStaff)
                         {
                             <li class="nav-item"><a class="nav-link @Active("Staff", "Dashboard")" asp-controller="Staff" asp-action="Dashboard">Dashboard</a></li>
@@ -58,7 +63,7 @@
                             <li class="nav-item"><a class="nav-link @Active("Appointments")" asp-controller="Appointments" asp-action="Index">Dashboard</a></li>
                             <li class="nav-item"><a class="nav-link @Active("Garage")" asp-controller="Garage" asp-action="Index">My garage</a></li>
                             <li class="nav-item"><a class="nav-link @Active("Booking", "Service")" asp-controller="Booking" asp-action="Service">Book a service</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Booking", "Repair")" asp-controller="Booking" asp-action="Repair">Report a fault</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Booking", "Repair")" asp-controller="Booking" asp-action="Repair">Book a repair</a></li>
                         }
                         else
                         {
@@ -66,10 +71,10 @@
                             <li class="nav-item"><a class="nav-link" href="@home#how">How it works</a></li>
                             <li class="nav-item"><a class="nav-link" href="@home#lineup">Models</a></li>
                             <li class="nav-item"><a class="nav-link @Active("Home", "About")" asp-controller="Home" asp-action="About">About</a></li>
-                            <li class="nav-item"><a class="nav-link" href="@home#contact">Contact</a></li>
+                            <li class="nav-item"><a class="nav-link" href="@home#visit">Visit</a></li>
                         }
                     </ul>
-                    <ul class="navbar-nav align-items-lg-center align-items-xl-center gap-lg-1">
+                    <ul class="navbar-nav align-items-lg-center gap-lg-1">
                         @if (User.Identity!.IsAuthenticated)
                         {
                             <li class="nav-item">
@@ -87,9 +92,10 @@
                             <li class="nav-item"><a class="nav-link @Active("Account", "Login")" asp-controller="Account" asp-action="Login">Log in</a></li>
                             <li class="nav-item ms-lg-1"><a class="btn btn-primary btn-sm" asp-controller="Booking" asp-action="Service">Book a service</a></li>
                         }
-                        <li class="nav-item">
-                            <button id="theme-toggle" type="button" class="nav-link d-flex align-items-center" aria-label="Switch between light and dark mode">
-                                <span class="icon-moon">@Html.Icon("moon")</span><span class="icon-sun">@Html.Icon("sun")</span>
+                        <li class="nav-item d-flex align-items-center ms-lg-2 py-2 py-lg-0">
+                            @* Glass switch from Glisse: site.js flips the theme and aria-checked. *@
+                            <button id="theme-toggle" type="button" class="lg-switch" role="switch" aria-checked="false" aria-label="Dark mode">
+                                <span class="lg-switch-sun">@Html.Icon("sun")</span><span class="lg-switch-moon">@Html.Icon("moon")</span>
                             </button>
                         </li>
                     </ul>
@@ -117,42 +123,48 @@
     {
         <footer class="site-footer">
             <div class="container py-5">
-                <div class="row g-4">
-                    <div class="col-lg-4">
-                        <div class="brand mb-3"><span class="brand-mark">@Html.Icon("wrench")</span><span>@Workshop.Name</span></div>
-                        <p class="text-muted-2 mb-0">An independent workshop in Segambut that services and repairs one brand: Toyoto. Three bays, one parts room, and a service desk that answers the phone.</p>
+                <div class="row g-4 g-lg-5">
+                    <div class="col-lg-3">
+                        <div class="brand mb-3"><span class="brand-mark" aria-hidden="true">T</span><span>@Workshop.Name</span></div>
+                        <p class="text-muted-2 mb-0">An independent workshop in Kolombong that services and repairs one make only: Toyoto. Three bays, a parts room on site, and a service desk that picks up the phone.</p>
                     </div>
-                    <div class="col-6 col-lg-2">
-                        <h2>Visit</h2>
-                        <ul>
-                            <li><a href="@home#services">Service packages</a></li>
-                            <li><a asp-controller="Booking" asp-action="Repair">Report a fault</a></li>
-                            <li><a href="@home#lineup">Models we work on</a></li>
-                            <li><a asp-controller="Home" asp-action="About">About us</a></li>
-                        </ul>
-                    </div>
-                    <div class="col-6 col-lg-2">
-                        <h2>Account</h2>
-                        <ul>
-                            <li><a asp-controller="Account" asp-action="Register">Create an account</a></li>
-                            <li><a asp-controller="Account" asp-action="Login">Log in</a></li>
-                            <li><a asp-controller="Appointments" asp-action="Index">Track my car</a></li>
-                            <li><a asp-controller="Staff" asp-action="Login">Staff portal</a></li>
-                        </ul>
-                    </div>
-                    <div class="col-lg-4">
+                    <div class="col-6 col-md-3 col-lg-2">
                         <h2>Workshop</h2>
+                        <ul>
+                            <li><a class="ulink" href="@home#services">Services</a></li>
+                            <li><a class="ulink" asp-controller="Booking" asp-action="Repair">Book a repair</a></li>
+                            <li><a class="ulink" href="@home#lineup">Models we service</a></li>
+                            <li><a class="ulink" asp-controller="Home" asp-action="About">About us</a></li>
+                        </ul>
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <h2>Portals</h2>
+                        <ul>
+                            <li><a class="ulink" asp-controller="Appointments" asp-action="Index">Customer portal</a></li>
+                            <li><a class="ulink" asp-controller="Account" asp-action="Register">Create an account</a></li>
+                            <li><a class="ulink" asp-controller="Staff" asp-action="Login">Staff portal</a></li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6 col-lg-2">
+                        <h2>Hours</h2>
+                        <ul class="text-muted-2">
+                            <li>Monday to Saturday</li>
+                            <li>8:30 AM to 6:00 PM</li>
+                            <li>Closed Sundays and public holidays</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6 col-lg-3">
+                        <h2>Contact</h2>
                         <ul class="contact-list">
-                            <li>@Html.Icon("clock")<span>@Workshop.Hours<br /><span class="text-muted">@Workshop.ClosedDays</span></span></li>
                             <li>@Html.Icon("pin")<span>@Workshop.AddressLine1<br />@Workshop.AddressLine2</span></li>
-                            <li>@Html.Icon("phone")<a href="tel:@Workshop.Phone.Replace(" ", "")">@Workshop.Phone</a></li>
-                            <li>@Html.Icon("mail")<a href="mailto:@Workshop.Email">@Workshop.Email</a></li>
+                            <li>@Html.Icon("phone")<a class="ulink" href="tel:@Workshop.Phone.Replace(" ", "").Replace("-", "")">@Workshop.Phone</a></li>
+                            <li>@Html.Icon("mail")<a class="ulink" href="mailto:@Workshop.Email">@Workshop.Email</a></li>
                         </ul>
                     </div>
                 </div>
             </div>
             <div class="container legal py-3 d-flex flex-wrap justify-content-between gap-2">
-                <span>&copy; @DateTime.Today.Year @Workshop.Name. All prices in ringgit (RM).</span>
+                <span>&copy; @DateTime.Today.Year @Workshop.Name. Prices in Malaysian ringgit (RM).</span>
                 <span>Workmanship guaranteed for 6 months or 10,000 km</span>
             </div>
         </footer>
@@ -163,7 +175,7 @@
     @* Shared "are you sure" dialog: any form with data-confirm="question" opens it first (site.js). *@
     <div class="modal fade" id="confirm-modal" tabindex="-1" aria-labelledby="confirm-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
+            <div class="modal-content lg" data-lg-refract>
                 <div class="modal-header">
                     <h2 class="modal-title h5" id="confirm-title">Please confirm</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -180,6 +192,7 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/liquid-glass.js" asp-append-version="true"></script>
     @if (isStaff)
     {
         <script src="~/lib/signalr/signalr.min.js"></script>

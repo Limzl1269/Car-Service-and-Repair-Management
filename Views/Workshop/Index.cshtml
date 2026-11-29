@@ -24,7 +24,7 @@
     </form>
 </div>
 
-<div class="glass">
+<div class="surface">
     @if (Model.Count == 0)
     {
         <p class="empty mb-0">No appointments match.</p>
@@ -46,7 +46,11 @@
                             <td><span class="chip chip-@a.Status">@a.Status.Label()</span></td>
                             <td class="num">@a.TotalCharge.Rm()</td>
                             <td>
-                                @if (a.IsSettled)
+                                @if (a.IsCancelled)
+                                {
+                                    <span class="chip chip-Refunded">@(a.Payments.Any(p => p.Status == PaymentStatus.Refunded) ? "Refunded" : "No charge")</span>
+                                }
+                                else if (a.IsSettled)
                                 {
                                     <span class="chip chip-Paid">Settled</span>
                                 }

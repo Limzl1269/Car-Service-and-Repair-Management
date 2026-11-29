@@ -9,7 +9,8 @@ public enum PaymentMethod
     [Display(Name = "Pay at counter")] Counter,
 }
 
-public enum PaymentStatus { Paid, Pending }
+// Refunded: paid online, given back when the booking was cancelled. Cancelled: a counter payment that will never be taken.
+public enum PaymentStatus { Paid, Pending, Refunded, Cancelled }
 
 public enum PaymentPurpose
 {
@@ -48,7 +49,8 @@ public class Payment
     }
 }
 
-public enum LoyaltyType { Earned, Redeemed }
+// Returned: points used on a booking that was then cancelled.
+public enum LoyaltyType { Earned, Redeemed, Returned }
 
 public class LoyaltyTransaction
 {
@@ -59,7 +61,7 @@ public class LoyaltyTransaction
     public Appointment? Appointment { get; set; }
     public LoyaltyType Type { get; set; }
 
-    // Positive when earned, negative when redeemed.
+    // Positive when earned or returned, negative when redeemed.
     public int Points { get; set; }
     [StringLength(200)] public string Description { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.Now;

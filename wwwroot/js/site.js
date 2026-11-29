@@ -2,18 +2,22 @@
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---- Theme: flips light and dark, remembered for the next visit (the <head> script applies it before paint) ----
-document.getElementById('theme-toggle').addEventListener('click', () => {
+const themeSwitch = document.getElementById('theme-toggle');
+themeSwitch.setAttribute('aria-checked', String(document.documentElement.dataset.bsTheme === 'dark'));
+themeSwitch.addEventListener('click', () => {
     const next = document.documentElement.dataset.bsTheme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.bsTheme = next;
+    themeSwitch.setAttribute('aria-checked', String(next === 'dark'));
     localStorage.setItem('theme', next);
 });
 
 // ---- Pop-up notice. kind: info | success | warning | danger. Text goes in with textContent, never as HTML. ----
 function showToast(title, message, kind = 'info', url = null) {
     const toast = document.createElement('div');
-    toast.className = `toast toast-${kind}`;
+    toast.className = `toast toast-${kind} lg`; // liquid glass, refracted by liquid-glass.js
+    toast.dataset.lgRefract = '';
     toast.setAttribute('role', kind === 'warning' || kind === 'danger' ? 'alert' : 'status');
-    toast.innerHTML = '<div class="toast-header"><strong class="me-auto"></strong><button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button></div><div class="toast-body"><p class="mb-0"></p></div>';
+    toast.innerHTML = '<div class="toast-header"><span class="toast-mark" aria-hidden="true"></span><strong class="me-auto"></strong><button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button></div><div class="toast-body"><p class="mb-0"></p></div>';
     toast.querySelector('strong').textContent = title;
     toast.querySelector('p').textContent = message;
     if (url) {
@@ -45,27 +49,18 @@ document.addEventListener('submit', event => {
 // ---- Redrawn Arrow (Effect Atlas): replay the arrow when its button is hovered or focused ----
 for (const arrow of document.querySelectorAll('.cta-arrow')) {
     const host = arrow.closest('a, button');
+    if (!host) continue;
     const on = () => {
         arrow.classList.remove('is-on');
         void arrow.offsetWidth; // restart the CSS animation on every hover
         arrow.classList.add('is-on');
     };
     const off = () => arrow.classList.remove('is-on');
-    host?.addEventListener('pointerenter', on);
-    host?.addEventListener('focus', on);
-    host?.addEventListener('pointerleave', off);
-    host?.addEventListener('blur', off);
+    host.addEventListener('pointerenter', on);
+    host.addEventListener('focus', on);
+    host.addEventListener('pointerleave', off);
+    host.addEventListener('blur', off);
 }
-
-// ---- Sections fade up once as they scroll into view ----
-const reveal = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add('is-visible');
-        reveal.unobserve(entry.target);
-    }
-}, { rootMargin: '0px 0px -8% 0px' });
-document.querySelectorAll('.reveal').forEach(el => reducedMotion ? el.classList.add('is-visible') : reveal.observe(el));
 
 // ---- Ambient mist: each soft blob drifts to a random spot, then picks another, forever ----
 if (!reducedMotion) {

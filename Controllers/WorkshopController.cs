@@ -50,7 +50,8 @@ public class WorkshopController(AppDbContext db, IHubContext<WorkshopHub> hub) :
 
         var error =
             a.Status == AppointmentStatus.Completed ? "This appointment is completed and closed."
-            : !Enum.IsDefined(status) ? "Choose one of the listed stages."
+            : a.IsCancelled ? "The customer cancelled this booking."
+            : !Appointment.Stages.Contains(status) ? "Choose one of the listed stages."
             : note?.Length > 300 ? "Keep the note to 300 characters."
             : status == a.Status && note == null ? "Choose a different stage, or add a note."
             : status >= AppointmentStatus.ReadyForPickup && a.IsRepair && !a.InvoiceFinal ? "Generate the final invoice before the car is ready for pickup."
@@ -59,7 +60,7 @@ public class WorkshopController(AppDbContext db, IHubContext<WorkshopHub> hub) :
         if (error != null) return Back(id, error);
 
         var changed = status != a.Status;
-        a.Status = status;
+        a.MoveTo(status);
         var message = changed ? $"Your car is now at the {status.Label().ToLowerInvariant()} stage." : "The workshop added a note to your appointment.";
         if (status == AppointmentStatus.Completed)
         {
@@ -174,7 +175,8 @@ public class WorkshopController(AppDbContext db, IHubContext<WorkshopHub> hub) :
         if (await Load(id) is not { } a) return NotFound();
         var payment = a.Payments.FirstOrDefault(p => p.PaymentId == paymentId);
         if (payment == null) return Back(id, "That payment is not on this appointment.");
-        if (payment.Status == PaymentStatus.Paid) return Back(id, "That payment is already settled.");
+        if (payment.Status != PaymentStatus.Pending)
+            return Back(id, payment.Status == PaymentStatus.Paid ? "That payment is already settled." : "That payment was called off when the booking was cancelled.");
 
         payment.Status = PaymentStatus.Paid;
         payment.PaidAt = DateTime.Now;
@@ -210,9 +212,11 @@ public class WorkshopController(AppDbContext db, IHubContext<WorkshopHub> hub) :
             return RedirectToAction(nameof(CheckIn));
         }
 
-        if (a.Status == AppointmentStatus.Booked)
+        if (a.IsCancelled)
+            TempData["Error"] = $"{a.ReferenceCode} was cancelled by the customer, so it cannot be checked in.";
+        else if (a.Status == AppointmentStatus.Booked)
         {
-            a.Status = AppointmentStatus.CheckedIn;
+            a.MoveTo(AppointmentStatus.CheckedIn);
             Log(a, "Checked in at the service desk");
             await db.SaveChangesAsync();
             await hub.AppointmentUpdated(a, "Your car is checked in. We will update this page as the work moves along.");
@@ -236,6 +240,7 @@ public class WorkshopController(AppDbContext db, IHubContext<WorkshopHub> hub) :
     // Parts and the invoice stop changing once the bill is final or the job is closed.
     private static string? Locked(Appointment a) =>
         a.Status == AppointmentStatus.Completed ? "This appointment is completed and closed."
+        : a.IsCancelled ? "The customer cancelled this booking."
         : a.InvoiceFinal ? "The final invoice has been generated, so parts and labour are locked."
         : null;
 

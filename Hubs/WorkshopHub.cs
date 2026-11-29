@@ -43,8 +43,20 @@ public static class WorkshopNotifications
                 $"{part.Name} ({part.Sku}): {part.QuantityInStock} left, threshold {part.LowStockThreshold}.", "/Inventory")
             : Task.CompletedTask;
 
-    // Moves the customer's live tracker and shows them a short notice.
+    public static Task BookingMoved(this IHubContext<WorkshopHub> hub, Appointment a, DateTime from) =>
+        ToStaff(hub, "info", "Booking moved",
+            $"{a.ReferenceCode}: {a.Vehicle.Label}, from {from.Stamp()} to {a.ScheduledAt.Stamp()}.", $"/Workshop/Details/{a.AppointmentId}");
+
+    public static Task BookingCancelled(this IHubContext<WorkshopHub> hub, Appointment a) =>
+        ToStaff(hub, "warning", "Booking cancelled",
+            $"{a.ReferenceCode}: {a.Vehicle.Label}, {a.ScheduledAt.Stamp()}. The bay is free again.", $"/Workshop/Details/{a.AppointmentId}");
+
+    // Moves the customer's live tracker and shows them a short notice. reached[i] says whether the car went through stage i.
     public static Task AppointmentUpdated(this IHubContext<WorkshopHub> hub, Appointment a, string message) =>
         hub.Clients.Group(WorkshopHub.CustomerGroup(a.CustomerId)).SendAsync("AppointmentUpdated",
-            new { id = a.AppointmentId, stage = (int)a.Status, status = a.Status.ToString(), label = a.Status.Label(), message });
+            new
+            {
+                id = a.AppointmentId, stage = (int)a.Status, status = a.Status.ToString(), label = a.Status.Label(), message,
+                reached = Appointment.Stages.Select(a.HasReached).ToArray(),
+            });
 }

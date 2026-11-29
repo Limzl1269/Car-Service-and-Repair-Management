@@ -32,6 +32,18 @@ public static class LoyaltyService
         });
     }
 
+    // Gives back the points used on a booking that was cancelled.
+    public static void Return(Customer customer, Appointment appointment, int points)
+    {
+        if (points == 0) return;
+        customer.LoyaltyPoints += points;
+        customer.LoyaltyTransactions.Add(new LoyaltyTransaction
+        {
+            Appointment = appointment, Type = LoyaltyType.Returned, Points = points,
+            Description = $"Returned from cancelled {appointment.ReferenceCode}",
+        });
+    }
+
     // Called once, when an appointment is completed. Only money actually paid earns points, not the points discount.
     public static int AwardForCompletion(Customer customer, Appointment appointment)
     {

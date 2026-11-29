@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = Model.ReferenceCode;
     var parts = (List<Part>)ViewBag.Parts;
-    var closed = Model.Status == AppointmentStatus.Completed;
+    var closed = Model.IsClosed;
     var locked = closed || Model.InvoiceFinal;
 }
 
@@ -13,15 +13,22 @@
     </div>
 </div>
 
-<section class="glass panel-lg mb-4">
-    <partial name="_Tracker" model="Model" />
+<section class="surface panel-lg mb-4">
+    @if (Model.IsCancelled)
+    {
+        <p class="notice mb-0">The customer cancelled this booking before check-in. The slot is free again, and anything paid online was refunded.</p>
+    }
+    else
+    {
+        <partial name="_Tracker" model="Model" />
+    }
     @if (!closed)
     {
         <form asp-action="UpdateStatus" asp-route-id="@Model.AppointmentId" method="post" class="row g-2 align-items-end mt-4">
             <div class="col-md-4">
                 <label for="status" class="form-label">Move to stage</label>
                 <select id="status" name="status" class="form-select">
-                    @foreach (var s in Enum.GetValues<AppointmentStatus>())
+                    @foreach (var s in Appointment.Stages)
                     {
                         <option value="@s" selected="@(s == Model.Status)">@s.Label()</option>
                     }
@@ -39,7 +46,7 @@
 
 <div class="row g-4">
     <div class="col-lg-7">
-        <section class="glass panel mb-4">
+        <section class="surface panel mb-4">
             <h2 class="h5 mb-3">Customer and car</h2>
             <dl class="row mb-0">
                 <dt class="col-sm-4 text-muted fw-normal">Customer</dt><dd class="col-sm-8">@Model.Customer.FullName<span class="d-block text-muted">@Model.Customer.PhoneNumber, @Model.Customer.Email</span></dd>
@@ -57,7 +64,7 @@
             </dl>
         </section>
 
-        <section class="glass panel mb-4">
+        <section class="surface panel mb-4">
             <div class="d-flex justify-content-between align-items-baseline mb-2">
                 <h2 class="h5 mb-0">Parts used</h2>
                 <span class="text-muted small">@(Model.IsRepair ? "Billed on the final invoice" : "Covered by the package price")</span>
@@ -115,7 +122,7 @@
             }
         </section>
 
-        <section class="glass panel">
+        <section class="surface panel">
             <h2 class="h5 mb-3">@(Model.IsRepair ? "Final invoice" : "Mechanic notes")</h2>
             @if (locked)
             {
@@ -156,7 +163,7 @@
     </div>
 
     <div class="col-lg-5">
-        <section class="glass panel mb-4">
+        <section class="surface panel mb-4">
             <h2 class="h5 mb-3">Bill</h2>
             <partial name="_Charges" model="Model" />
             @foreach (var p in Model.Payments.Where(p => p.Status == PaymentStatus.Pending))
@@ -168,7 +175,7 @@
             }
         </section>
 
-        <section class="glass panel mb-4">
+        <section class="surface panel mb-4">
             <h2 class="h5 mb-3">E-Pass</h2>
             <div class="d-flex align-items-center gap-3">
                 <div class="epass epass-mini p-2" style="--qr: 96px"><div class="qr"><img src="@PdfService.QrDataUri(Model.ReferenceCode)" alt="QR code for @Model.ReferenceCode" /></div></div>
@@ -176,7 +183,7 @@
             </div>
         </section>
 
-        <section class="glass panel">
+        <section class="surface panel">
             <h2 class="h5 mb-2">Activity</h2>
             <ul class="rows">
                 @foreach (var log in Model.Logs.OrderByDescending(l => l.CreatedAt))

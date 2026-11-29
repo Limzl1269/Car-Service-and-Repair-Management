@@ -103,7 +103,7 @@ public class AccountController(AppDbContext db, IWebHostEnvironment env) : Contr
     {
         var customer = await Me();
         var carInWorkshop = await db.Appointments.AnyAsync(a => a.CustomerId == customer.CustomerId
-            && a.Status != AppointmentStatus.Booked && a.Status != AppointmentStatus.Completed);
+            && a.Status != AppointmentStatus.Booked && a.Status != AppointmentStatus.Completed && a.Status != AppointmentStatus.Cancelled);
         if (carInWorkshop)
         {
             TempData["Error"] = "One of your cars is in the workshop right now. You can delete your account once it has been collected.";

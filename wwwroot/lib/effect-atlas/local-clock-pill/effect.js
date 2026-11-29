@@ -644,7 +644,7 @@
           pd = t.pday === undefined ? t.day : t.pday,
           at = ph + pm / 60,
           open = place.days.includes(pd) && at >= place.hours[0] && at < place.hours[1];
-        zoneEl.textContent = t.zone;
+        zoneEl.textContent = open ? 'Open now' : 'Closed now'; // the status in words, not only the dot
         statusEl.toggleAttribute('data-accent', open);
         statusEl.toggleAttribute('data-weak', !open);
         pill.setAttribute(
@@ -659,7 +659,7 @@
             '. ' +
             (place.visitor
               ? (open ? 'Within' : 'Outside') + ' working hours'
-              : 'Studio ' + (open ? 'open' : 'closed')) +
+              : 'Workshop ' + (open ? 'open' : 'closed')) +
             '. Contact us',
         );
         return;
@@ -813,7 +813,7 @@
     observer0.observe(stage);
     const inst = mount(board, {
       params: options.params,
-      place: { city: 'Kuala Lumpur', timeZone: 'Asia/Kuala_Lumpur', hours: [8.5, 18], days: [1, 2, 3, 4, 5, 6] },
+      place: { city: 'Kota Kinabalu', timeZone: 'Asia/Kuching', hours: [8.5, 18], days: [1, 2, 3, 4, 5, 6] },
       card: {
         pill: (roll) =>
           '<button type="button" class="clock-pill ck-panel" data-size="lg" aria-pressed="false">' +

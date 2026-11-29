@@ -1,0 +1,13 @@
+{
+  // F5 in VS Code (C# Dev Kit). The name matches what VS Code remembers from before the project was renamed.
+  // It runs the first profile in Properties/launchSettings.json ("http", http://localhost:5062).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "C#: Launch Startup Project",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/CarServiceAndRepairManagement.csproj"
+    }
+  ]
+}

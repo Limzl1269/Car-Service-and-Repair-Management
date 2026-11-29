@@ -1,0 +1,24 @@
+@* Closing call to action, shared by the home and About pages: book, or come to the workshop. *@
+<section class="section close-type" id="visit" aria-labelledby="visit-title">
+    <h2 id="visit-title">Bring your Toyoto to Kolombong</h2>
+    <div class="d-flex flex-wrap gap-2 mt-4">
+        <a class="btn btn-primary btn-lg" asp-controller="Booking" asp-action="Service">Book a service @Html.Arrow()</a>
+        <a class="btn btn-quiet btn-lg" asp-controller="Booking" asp-action="Repair">Book a repair</a>
+    </div>
+    <div class="visit">
+        <div>
+            <h3>Workshop</h3>
+            <p>@Workshop.AddressLine1<br />@Workshop.AddressLine2</p>
+            <p class="text-muted mt-1">Customer parking inside the blue gate</p>
+        </div>
+        <div>
+            <h3>Hours</h3>
+            <p>Monday to Saturday<br />8:30 AM to 6:00 PM</p>
+            <p class="text-muted mt-1">@Workshop.ClosedDays</p>
+        </div>
+        <div>
+            <h3>Service desk</h3>
+            <p><a class="ulink" href="tel:@Workshop.Phone.Replace(" ", "").Replace("-", "")">@Workshop.Phone</a><br /><a class="ulink" href="mailto:@Workshop.Email">@Workshop.Email</a></p>
+        </div>
+    </div>
+</section>

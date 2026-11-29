@@ -36,14 +36,14 @@ public static class PdfService
                 column.Item().Text(Workshop.Name).FontSize(18).SemiBold();
                 column.Item().Text($"{Workshop.AddressLine1}, {Workshop.AddressLine2}").FontSize(9).FontColor(Muted);
                 column.Item().Text($"{Workshop.Phone}  |  {Workshop.Email}").FontSize(9).FontColor(Muted);
-                column.Item().PaddingTop(16).Text(a.IsRepair ? "Repair receipt" : "Service receipt").FontSize(14).SemiBold();
+                column.Item().PaddingTop(16).Text(a.IsCancelled ? "Cancelled booking" : a.IsRepair ? "Repair receipt" : "Service receipt").FontSize(14).SemiBold();
                 column.Item().Text($"Reference {a.ReferenceCode}").SemiBold().LetterSpacing(0.05f);
                 column.Item().Text($"Issued {DateTime.Now.Stamp()}").FontColor(Muted);
             });
             row.ConstantItem(112).Column(column =>
             {
                 column.Item().Width(112).Height(112).Image(QrPng(a.ReferenceCode));
-                column.Item().AlignCenter().Text("E-Pass: scan at the service desk").FontSize(7).FontColor(Muted);
+                column.Item().AlignCenter().Text(a.IsCancelled ? "E-Pass no longer valid" : "E-Pass: scan at the service desk").FontSize(7).FontColor(Muted);
             });
         });
 
@@ -84,12 +84,16 @@ public static class PdfService
 
             column.Item().AlignRight().Width(240).Column(totals =>
             {
+                // Same rows as the on-screen bill (_Charges.cshtml).
+                if (a.IsCancelled) Total(totals, "Booking cancelled", "-" + a.BaseCharge.Rm());
                 Total(totals, "Total charge", a.TotalCharge.Rm(), bold: true);
-                var discount = a.Payments.Sum(p => p.Discount);
+                var discount = a.IsCancelled ? 0 : a.Payments.Sum(p => p.Discount);
                 if (discount > 0) Total(totals, $"Loyalty points ({a.Payments.Sum(p => p.PointsRedeemed)})", "-" + discount.Rm());
                 Total(totals, "Paid", a.Payments.Where(p => p.Status == PaymentStatus.Paid).Sum(p => p.Amount).Rm());
+                var refunded = a.Payments.Where(p => p.Status == PaymentStatus.Refunded).Sum(p => p.Amount);
+                if (refunded > 0) Total(totals, "Refunded", refunded.Rm());
                 if (a.AwaitingCounter > 0) Total(totals, "To pay at the counter", a.AwaitingCounter.Rm());
-                Total(totals, "Balance due", a.BalanceDue.Rm(), bold: true);
+                Total(totals, "Still to pay", (a.BalanceDue + a.AwaitingCounter).Rm(), bold: true);
             });
 
             if (a.Payments.Count > 0)
@@ -110,7 +114,13 @@ public static class PdfService
                         table.Cell().Element(Cell).Text(p.CreatedAt.Stamp());
                         table.Cell().Element(Cell).Text(p.Purpose.Label());
                         table.Cell().Element(Cell).Text(p.Method.Label());
-                        table.Cell().Element(Cell).Text(p.Status == PaymentStatus.Paid ? "Paid" : "At counter");
+                        table.Cell().Element(Cell).Text(p.Status switch
+                        {
+                            PaymentStatus.Paid => "Paid",
+                            PaymentStatus.Pending => "At counter",
+                            PaymentStatus.Refunded => "Refunded",
+                            _ => "Called off",
+                        });
                         table.Cell().Element(Cell).AlignRight().Text(p.Amount.Rm());
                     }
                 });

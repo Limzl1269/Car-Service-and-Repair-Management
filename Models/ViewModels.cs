@@ -70,17 +70,21 @@ public class VehicleViewModel
 
 // ---- Booking ----
 
-public class ScheduleViewModel
+// A day and a slot: moving a booking needs only these.
+public class SlotViewModel
 {
-    [Required(ErrorMessage = "Choose one of your vehicles."), Display(Name = "Vehicle")]
-    public int? VehicleId { get; set; }
-
     [Required(ErrorMessage = "Pick a date.")]
     [RegularExpression(@"^\d{2}/\d{2}/\d{4}$", ErrorMessage = "Enter the date as dd/mm/yyyy.")]
     public string? Date { get; set; }
 
     [Required(ErrorMessage = "Pick a time slot."), Display(Name = "Time slot")]
     public string? Slot { get; set; }
+}
+
+public class ScheduleViewModel : SlotViewModel
+{
+    [Required(ErrorMessage = "Choose one of your vehicles."), Display(Name = "Vehicle")]
+    public int? VehicleId { get; set; }
 
     [Required(ErrorMessage = "Choose how you will pay."), Display(Name = "Payment method")]
     public PaymentMethod? PaymentMethod { get; set; }

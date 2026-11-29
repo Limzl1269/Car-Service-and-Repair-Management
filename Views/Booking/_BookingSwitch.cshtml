@@ -1,0 +1,8 @@
+@* Glass segmented control (from Glisse) to move between the two booking forms. The thumb sits under the current one. *@
+@{
+    var isRepair = ViewContext.RouteData.Values["action"]?.ToString() == "Repair";
+}
+<nav class="lg lg-segmented mb-4" style="--lg-index: @(isRepair ? 1 : 0)" aria-label="Type of booking">
+    <a asp-controller="Booking" asp-action="Service" aria-current="@(isRepair ? null : "page")">@Html.Icon("wrench") Service</a>
+    <a asp-controller="Booking" asp-action="Repair" aria-current="@(isRepair ? "page" : null)">@Html.Icon("alert") Repair</a>
+</nav>

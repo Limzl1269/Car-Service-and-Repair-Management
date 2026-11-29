@@ -39,7 +39,8 @@ public class StaffController(AppDbContext db, IWebHostEnvironment env) : Control
             .Include(a => a.Customer)
             .Include(a => a.Vehicle).ThenInclude(v => v.CarModel)
             .Include(a => a.ServicePackage)
-            .Where(a => a.Status != AppointmentStatus.Completed || (a.ScheduledAt >= today && a.ScheduledAt < tomorrow))
+            .Where(a => a.Status != AppointmentStatus.Cancelled
+                && (a.Status != AppointmentStatus.Completed || (a.ScheduledAt >= today && a.ScheduledAt < tomorrow)))
             .OrderBy(a => a.ScheduledAt)
             .ToListAsync();
 

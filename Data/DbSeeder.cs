@@ -1,5 +1,6 @@
 using CarServiceAndRepairManagement.Models;
 using CarServiceAndRepairManagement.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace CarServiceAndRepairManagement.Data;
 
@@ -14,10 +15,17 @@ public static class DbSeeder
     public static void Seed(AppDbContext db)
     {
         LoyaltyService.SelfCheck();
+        Workshop.SelfCheck();
 
         // shortcut: EnsureCreated builds the tables straight from the models, with no migrations.
         // After changing a model, delete carworkshop.db and restart. Move to migrations once real data must survive.
         db.Database.EnsureCreated();
+
+        // EnsureCreated never alters an existing table, so a database made before stage history existed
+        // gets the column added in place (0 = "no history yet", which the tracker understands).
+        var columns = db.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('Appointments')").ToList();
+        if (!columns.Contains(nameof(Appointment.StagesReached)))
+            db.Database.ExecuteSqlRaw("ALTER TABLE Appointments ADD COLUMN StagesReached INTEGER NOT NULL DEFAULT 0");
 
         // Each block only runs on an empty table, so restarting never duplicates rows.
         if (!db.CarModels.Any())
