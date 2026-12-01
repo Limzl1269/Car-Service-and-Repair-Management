@@ -7,29 +7,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CarServiceAndRepairManagement.Controllers;
 
-// Module 2: Staff Management. Separate staff sign-in, the dashboard, own profile, and the team list.
+// Module 2: Staff Management. The dashboard, own profile, and the team list.
+// Staff log in on the shared login page (AccountController.Login), which sends them here.
 [Authorize(Roles = "Staff")]
 public class StaffController(AppDbContext db, IWebHostEnvironment env) : Controller
 {
+    // The old staff sign-in address, kept so bookmarks land on the shared login page instead of a 404.
     [HttpGet, AllowAnonymous]
-    public IActionResult Login() => View();
-
-    [HttpPost, AllowAnonymous]
-    public async Task<IActionResult> Login(LoginViewModel model, string? returnUrl)
-    {
-        if (!ModelState.IsValid) return View(model);
-
-        var email = Normalise(model.Email);
-        var staff = await db.Staff.FirstOrDefaultAsync(s => s.Email == email);
-        if (staff == null || !Passwords.Verify(staff.PasswordHash, model.Password))
-        {
-            ModelState.AddModelError("", "Incorrect email or password.");
-            return View(model);
-        }
-
-        await HttpContext.SignInUserAsync(staff.StaffId, staff.FullName, "Staff");
-        return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : RedirectToAction(nameof(Dashboard));
-    }
+    public IActionResult Login(string? returnUrl) => RedirectToAction("Login", "Account", new { returnUrl });
 
     public async Task<IActionResult> Dashboard()
     {
@@ -69,8 +54,8 @@ public class StaffController(AppDbContext db, IWebHostEnvironment env) : Control
         model.ProfileImagePath = staff.ProfileImagePath;
         ProfilePictures.Validate(model.Picture, ModelState);
         var email = Normalise(model.Email);
-        if (ModelState.IsValid && await db.Staff.AnyAsync(s => s.Email == email && s.StaffId != staff.StaffId))
-            ModelState.AddModelError(nameof(model.Email), "Another staff account already uses this email.");
+        if (ModelState.IsValid && await db.EmailInUse(email, exceptStaffId: staff.StaffId))
+            ModelState.AddModelError(nameof(model.Email), "Another account already uses this email.");
         if (!ModelState.IsValid) return View(model);
 
         var oldPicture = staff.ProfileImagePath;
@@ -100,8 +85,8 @@ public class StaffController(AppDbContext db, IWebHostEnvironment env) : Control
     public async Task<IActionResult> NewStaff(RegisterViewModel model)
     {
         var email = Normalise(model.Email);
-        if (ModelState.IsValid && await db.Staff.AnyAsync(s => s.Email == email))
-            ModelState.AddModelError(nameof(model.Email), "A staff account with this email already exists.");
+        if (ModelState.IsValid && await db.EmailInUse(email))
+            ModelState.AddModelError(nameof(model.Email), "This email is already used by another account, customer or staff.");
         if (!ModelState.IsValid) return View(model);
 
         var staff = new Staff
@@ -111,7 +96,7 @@ public class StaffController(AppDbContext db, IWebHostEnvironment env) : Control
         db.Staff.Add(staff);
         await db.SaveChangesAsync();
 
-        TempData["Success"] = $"{staff.FullName} can now sign in to the staff portal.";
+        TempData["Success"] = $"{staff.FullName} can now log in with this email on the Log in page.";
         return RedirectToAction(nameof(Team));
     }
 
