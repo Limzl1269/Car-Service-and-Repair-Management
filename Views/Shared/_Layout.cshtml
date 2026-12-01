@@ -42,7 +42,7 @@
             <nav class="navbar @(isStaff ? "navbar-expand-xl" : "navbar-expand-lg") lg site-nav" data-lg-refract aria-label="Main">
                 <a class="navbar-brand brand" href="@(isStaff ? Url.Action("Dashboard", "Staff") : home)">
                     <span class="brand-mark" aria-hidden="true">T</span>
-                    <span>Toyoto Autocare<small>@(isStaff ? "Staff portal" : "Kota Kinabalu")</small></span>
+                    <span>Toyoto Autocare<small>@(isStaff ? "Workshop team" : "Kota Kinabalu")</small></span>
                 </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Open menu">
                     <span class="navbar-toggler-icon"></span>
@@ -117,7 +117,7 @@
 
     @if (isStaff)
     {
-        <footer class="site-footer"><div class="container legal py-3">&copy; @DateTime.Today.Year @Workshop.Name. Staff portal.</div></footer>
+        <footer class="site-footer"><div class="container legal py-3">&copy; @DateTime.Today.Year @Workshop.Name.</div></footer>
     }
     else
     {
@@ -138,11 +138,20 @@
                         </ul>
                     </div>
                     <div class="col-6 col-md-3 col-lg-2">
-                        <h2>Portals</h2>
+                        <h2>Account</h2>
                         <ul>
-                            <li><a class="ulink" asp-controller="Appointments" asp-action="Index">Customer portal</a></li>
-                            <li><a class="ulink" asp-controller="Account" asp-action="Register">Create an account</a></li>
-                            <li><a class="ulink" asp-controller="Staff" asp-action="Login">Staff portal</a></li>
+                            @if (isCustomer)
+                            {
+                                <li><a class="ulink" asp-controller="Appointments" asp-action="Index">My bookings</a></li>
+                                <li><a class="ulink" asp-controller="Garage" asp-action="Index">My garage</a></li>
+                                <li><a class="ulink" asp-controller="Account" asp-action="Profile">Profile and points</a></li>
+                            }
+                            else
+                            {
+                                <li><a class="ulink" asp-controller="Account" asp-action="Login">Log in</a></li>
+                                <li><a class="ulink" asp-controller="Account" asp-action="Register">Create an account</a></li>
+                                <li><a class="ulink" asp-controller="Booking" asp-action="Service">Book a service</a></li>
+                            }
                         </ul>
                     </div>
                     <div class="col-md-6 col-lg-2">

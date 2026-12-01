@@ -17,6 +17,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<LoyaltyTransaction> LoyaltyTransactions => Set<LoyaltyTransaction>();
 
+    // Emails are unique across customers AND staff, so the one login page can never match two accounts.
+    // Pass the id of the account being edited so its own email does not count.
+    public async Task<bool> EmailInUse(string email, int? exceptCustomerId = null, int? exceptStaffId = null) =>
+        await Customers.AnyAsync(c => c.Email == email && c.CustomerId != exceptCustomerId)
+        || await Staff.AnyAsync(s => s.Email == email && s.StaffId != exceptStaffId);
+
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
         // Enums are stored as text so the tables read clearly in SQLite Viewer.

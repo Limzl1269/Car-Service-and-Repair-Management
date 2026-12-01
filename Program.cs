@@ -19,9 +19,7 @@ builder.Services.AddSignalR();
 // One cookie for both roles; the role claim ("Customer" or "Staff") decides what a user can open.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
-    string[] staffAreas = ["/Staff", "/Workshop", "/Inventory", "/CarModels"];
-
-    // Staff pages send people to the staff sign-in, everything else to the customer one.
+    // Every protected page (customer or staff) sends people to the one shared login page.
     // Script requests (SignalR, fetch) get a plain 401 instead of a redirect.
     Task ToSignIn(RedirectContext<CookieAuthenticationOptions> context)
     {
@@ -30,10 +28,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Task.CompletedTask;
         }
-        var isStaffArea = staffAreas.Any(area => context.Request.Path.StartsWithSegments(area));
-        var loginPath = isStaffArea ? "/Staff/Login" : "/Account/Login";
         var returnUrl = Uri.EscapeDataString(context.Request.Path + context.Request.QueryString);
-        context.Response.Redirect($"{loginPath}?ReturnUrl={returnUrl}");
+        context.Response.Redirect($"/Account/Login?ReturnUrl={returnUrl}");
         return Task.CompletedTask;
     }
     options.Events.OnRedirectToLogin = ToSignIn;
